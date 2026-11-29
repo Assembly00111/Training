@@ -1,20 +1,20 @@
 {
- "id": "laptop-test-2",
- "at": "2026-11-26T17:40:12+05:30",
+ "id": "56f72f46-5c06-4f02-96ce-e99977cd56c7",
+ "at": "2026-11-29T17:12:07+05:30",
  "ok": true,
- "model": null,
- "ai_used": false,
+ "model": "nvidia/nemotron-3-ultra-550b-a55b",
+ "ai_used": true,
  "flags": [
   [
-   "warn",
-   "Second reader switched off (--no-ai): only the code reader and rule checks were used."
+   "attn",
+   "Phase 2 week 9 (9 · Mar 8–14 · race week): the readers disagree. Code read: Sun race. AI read: Sat race. The code's version is used; check it against the plan."
   ]
  ],
  "counts": {
   "added": 0,
   "removed": 0,
-  "changed": 22,
-  "settings": 1
+  "changed": 23,
+  "settings": 2
  },
  "changes": {
   "added": [],
@@ -58,17 +58,17 @@
    },
    {
     "old": {
-     "d": "2026-12-05",
-     "type": "long",
-     "title": "Long run, easy",
-     "km": 10
+     "d": "2026-12-02",
+     "type": "easy",
+     "title": "Easy run",
+     "km": 4,
+     "optional": true
     },
     "new": {
-     "d": "2026-12-05",
-     "type": "long",
-     "title": "Long run, easy",
-     "km": 10.0,
-     "optional": true
+     "d": "2026-12-02",
+     "type": "easy",
+     "title": "Easy run",
+     "km": 4.0
     },
     "fields": [
      "optional"
@@ -76,17 +76,35 @@
    },
    {
     "old": {
-     "d": "2026-12-12",
-     "type": "long",
-     "title": "Long run, easy",
-     "km": 13
+     "d": "2026-12-08",
+     "type": "intervals",
+     "title": "6 × 400 m @ 1:58",
+     "km": 2.4,
+     "optional": true
     },
     "new": {
-     "d": "2026-12-12",
-     "type": "long",
-     "title": "Long run, easy",
-     "km": 13.0,
+     "d": "2026-12-08",
+     "type": "intervals",
+     "title": "6 × 400 m @ 1:58",
+     "km": 2.4
+    },
+    "fields": [
+     "optional"
+    ]
+   },
+   {
+    "old": {
+     "d": "2026-12-09",
+     "type": "easy",
+     "title": "Easy run",
+     "km": 4,
      "optional": true
+    },
+    "new": {
+     "d": "2026-12-09",
+     "type": "easy",
+     "title": "Easy run",
+     "km": 4.0
     },
     "fields": [
      "optional"
@@ -406,6 +424,11 @@
   ],
   "settings": [
    {
+    "what": "goals › half › note",
+    "old": "\"1:50–1:52 gets reviewed after the 16 km on 19 Dec\"",
+    "new": "\"Goal will be reviewed after 16 km on 19 Dec\""
+   },
+   {
     "what": "notes",
     "old": "[\"26 Nov · Checkpoint passed: 5 km tempo in 26:23 (5:17/km) against a 5:35 target. Splits 5:32, 5:08, 5:33, 5:13, 4:57; cadence 159–164. The 25–35 s surges mean 5:17 is a ceiling, not a repeatable effort. Next tempo: hold 5:20–5:25 every km, no surges.\", \"Weeks 1–2 review · Easy runs went at 5:39–5:47/km and the 10 km long run at 5:44, well faster than the easy range. Slow the easy days down: that is the main correction for the rest of Phase 1.\"]",
     "new": "[\"Checkpoint result, 26 Nov · 5 km tempo in 26:23 (5:17/km avg) against a 5:35 target. Splits 5:32, 5:08, 5:33, 5:13, 4:57; cadence 159–164. Pass. The surging (25–35 s swings between km) means 5:17 is a ceiling, not a repeatable effort. Next tempo: hold 5:20–5:25 every km, no surges.\", \"Weeks 1–2 review · easy runs ran at 5:39–5:47/km and the 10 km long run at 5:44, all well faster than the 6:15–6:45 easy range. Slow the easy days down; that is the main correction for the rest of Phase 1.\"]"
@@ -426,7 +449,7 @@
    "half": {
     "date": "2027-01-03",
     "goal": "1:55:00",
-    "note": "1:50–1:52 gets reviewed after the 16 km on 19 Dec"
+    "note": "Goal will be reviewed after 16 km on 19 Dec"
    }
   },
   "paces": {
@@ -632,36 +655,31 @@
     "d": "2026-12-02",
     "type": "easy",
     "title": "Easy run",
-    "km": 4.0,
-    "optional": true
+    "km": 4.0
    },
    {
     "d": "2026-12-05",
     "type": "long",
     "title": "Long run, easy",
-    "km": 10.0,
-    "optional": true
+    "km": 10.0
    },
    {
     "d": "2026-12-08",
     "type": "intervals",
     "title": "6 × 400 m @ 1:58",
-    "km": 2.4,
-    "optional": true
+    "km": 2.4
    },
    {
     "d": "2026-12-09",
     "type": "easy",
     "title": "Easy run",
-    "km": 4.0,
-    "optional": true
+    "km": 4.0
    },
    {
     "d": "2026-12-12",
     "type": "long",
     "title": "Long run, easy",
-    "km": 13.0,
-    "optional": true
+    "km": 13.0
    },
    {
     "d": "2026-12-14",
@@ -1046,7 +1064,5 @@
     "key": "800 m race"
    }
   ]
- },
- "engine": "local",
- "started": "2026-11-26T17:40:08+05:30"
+ }
 }
