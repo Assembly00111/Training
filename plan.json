@@ -12,7 +12,7 @@
     "half": {
       "date": "2027-01-03",
       "goal": "1:55:00",
-      "note": "1:50–1:52 gets reviewed after the 16 km on 19 Dec"
+      "note": "Goal will be reviewed after 16 km on 19 Dec"
     }
   },
   "paces": {
@@ -123,8 +123,8 @@
     }
   ],
   "notes": [
-    "26 Nov · Checkpoint passed: 5 km tempo in 26:23 (5:17/km) against a 5:35 target. Splits 5:32, 5:08, 5:33, 5:13, 4:57; cadence 159–164. The 25–35 s surges mean 5:17 is a ceiling, not a repeatable effort. Next tempo: hold 5:20–5:25 every km, no surges.",
-    "Weeks 1–2 review · Easy runs went at 5:39–5:47/km and the 10 km long run at 5:44, well faster than the easy range. Slow the easy days down: that is the main correction for the rest of Phase 1."
+    "Checkpoint result, 26 Nov · 5 km tempo in 26:23 (5:17/km avg) against a 5:35 target. Splits 5:32, 5:08, 5:33, 5:13, 4:57; cadence 159–164. Pass. The surging (25–35 s swings between km) means 5:17 is a ceiling, not a repeatable effort. Next tempo: hold 5:20–5:25 every km, no surges.",
+    "Weeks 1–2 review · easy runs ran at 5:39–5:47/km and the 10 km long run at 5:44, all well faster than the 6:15–6:45 easy range. Slow the easy days down; that is the main correction for the rest of Phase 1."
   ],
   "sessions": [
     {
@@ -137,7 +137,7 @@
       "d": "2026-11-12",
       "type": "tempo",
       "title": "10 min easy + 10 min @ 5:40 + 5 min easy",
-      "km": 4.4
+      "km": 4.1
     },
     {
       "d": "2026-11-14",
@@ -203,7 +203,7 @@
     {
       "d": "2026-11-28",
       "type": "long",
-      "title": "Long run · practise fuelling (longest since August)",
+      "title": "Long run",
       "km": 12,
       "key": "First run past 10 km"
     },
@@ -218,8 +218,7 @@
       "d": "2026-12-02",
       "type": "easy",
       "title": "Easy run",
-      "km": 4,
-      "optional": true
+      "km": 4
     },
     {
       "d": "2026-12-05",
@@ -231,15 +230,13 @@
       "d": "2026-12-08",
       "type": "intervals",
       "title": "6 × 400 m @ 1:58",
-      "km": 2.4,
-      "optional": true
+      "km": 2.4
     },
     {
       "d": "2026-12-09",
       "type": "easy",
       "title": "Easy run",
-      "km": 4,
-      "optional": true
+      "km": 4
     },
     {
       "d": "2026-12-12",
@@ -330,7 +327,7 @@
       "d": "2026-12-31",
       "type": "tempo",
       "title": "15 min easy + 3 × 2 min @ race pace",
-      "km": 3.5
+      "km": 3.4
     },
     {
       "d": "2027-01-03",
@@ -342,19 +339,19 @@
     {
       "d": "2027-01-05",
       "type": "easy2",
-      "title": "3 km easy (recovery)",
+      "title": "Easy run (recovery)",
       "km": 3
     },
     {
       "d": "2027-01-07",
       "type": "easy2",
-      "title": "4 km easy (recovery)",
+      "title": "Easy run (recovery)",
       "km": 4
     },
     {
       "d": "2027-01-09",
       "type": "easy2",
-      "title": "5 km easy (recovery)",
+      "title": "Easy run (recovery)",
       "km": 5
     },
     {
@@ -366,8 +363,8 @@
     {
       "d": "2027-01-12",
       "type": "intervals",
-      "title": "8 × 200 m @ 36 s, 200 m jog + 6 × 60 m hills",
-      "km": 4.6
+      "title": "8 × 200 m @ 36 s, 200 m jog + 6 × 60 m hill sprints",
+      "km": 5
     },
     {
       "d": "2027-01-13",
@@ -378,13 +375,13 @@
     {
       "d": "2027-01-14",
       "type": "intervals",
-      "title": "4 × 1 km @ 5:00, 2 min jog",
+      "title": "4 × 1 km @ 5:00, 2 min",
       "km": 7
     },
     {
       "d": "2027-01-16",
       "type": "long",
-      "title": "Long run, easy",
+      "title": "Long run",
       "km": 10
     },
     {
@@ -396,8 +393,8 @@
     {
       "d": "2027-01-19",
       "type": "intervals",
-      "title": "10 × 200 m @ 35 s + 6 × 60 m hills",
-      "km": 5
+      "title": "10 × 200 m @ 35 s + 6 × 60 m hill sprints",
+      "km": 5.4
     },
     {
       "d": "2027-01-20",
@@ -414,7 +411,7 @@
     {
       "d": "2027-01-23",
       "type": "long",
-      "title": "Long run, easy",
+      "title": "Long run",
       "km": 10
     },
     {
@@ -426,8 +423,8 @@
     {
       "d": "2027-01-26",
       "type": "intervals",
-      "title": "6 × 300 m @ 51 s, 3 min + 6 × 60 m hills",
-      "km": 4.8
+      "title": "6 × 300 m @ 51 s, 3 min + 6 × 60 m hill sprints",
+      "km": 5.2
     },
     {
       "d": "2027-01-27",
@@ -444,7 +441,7 @@
     {
       "d": "2027-01-30",
       "type": "long",
-      "title": "Long run, easy",
+      "title": "Long run",
       "km": 10
     },
     {
@@ -456,8 +453,8 @@
     {
       "d": "2027-02-02",
       "type": "intervals",
-      "title": "6 × 300 m @ 50 s + 6 × 60 m hills",
-      "km": 4.8
+      "title": "6 × 300 m @ 50 s + 6 × 60 m hill sprints",
+      "km": 5.2
     },
     {
       "d": "2027-02-03",
@@ -474,7 +471,7 @@
     {
       "d": "2027-02-06",
       "type": "long",
-      "title": "Long run, easy",
+      "title": "Long run",
       "km": 8
     },
     {
@@ -486,8 +483,8 @@
     {
       "d": "2027-02-09",
       "type": "intervals",
-      "title": "8 × 300 m @ 49 s + 6 × 60 m hills",
-      "km": 5.4
+      "title": "8 × 300 m @ 49 s + 6 × 60 m hill sprints",
+      "km": 5.8
     },
     {
       "d": "2027-02-10",
@@ -504,7 +501,7 @@
     {
       "d": "2027-02-13",
       "type": "long",
-      "title": "Long run, easy",
+      "title": "Long run",
       "km": 8
     },
     {
@@ -534,7 +531,7 @@
     {
       "d": "2027-02-20",
       "type": "long",
-      "title": "Long run, easy",
+      "title": "Long run",
       "km": 8
     },
     {
@@ -565,7 +562,7 @@
     {
       "d": "2027-02-27",
       "type": "long",
-      "title": "Long run, easy",
+      "title": "Long run",
       "km": 8
     },
     {
@@ -595,7 +592,7 @@
     {
       "d": "2027-03-06",
       "type": "long",
-      "title": "Long run, easy",
+      "title": "Long run",
       "km": 6
     },
     {
