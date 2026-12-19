@@ -1,7 +1,8 @@
 # Training dashboard
 
-A personal running dashboard built from my Garmin watch, with a half marathon
-(3 Jan 2027) and an 800m race (March 2027) on the calendar.
+A personal running dashboard built from my Garmin watch. The races on the calendar
+come from the training plan: right now an 800 m in mid-February 2027 and the Tuffman
+6 Hours stadium run on 20 March 2027.
 
 **Live page:** https://assembly00111.github.io/Training/
 
@@ -12,8 +13,12 @@ Update dashboard → Run workflow**, then reload the page after about 3 minutes.
 ## What's on it
 
 - **This week:** running distance against the 8-week average, runs, time and pace
-- **Half marathon:** countdown, longest recent run against the long-run target, predicted finish
-- **800m speed:** fastest 1 km, a rough 800m estimate, and peak speed against the 2:15 goal
+- **The next two races,** each with a card that suits it:
+  - a short track race (800 m): countdown, fastest 1 km, a rough race-time estimate, peak speed, goal and stretch
+  - a timed race (6 hours): countdown, longest time on your feet against the longest run in the plan,
+    goal and fallback distance in km and laps, and the average pace the goal needs
+  - a road race (10 km and up): countdown, longest recent run against the plan's longest, predicted finish
+  When fewer than two races are coming up, general speed and endurance cards fill the space.
 - **Growth:** distance, time, number of runs and typical run pace for the last 90 days against the 90
   before. The pace is a median that leaves out runs far slower than usual (hikes, walks,
   a collapsed race), so one odd run can't skew it.
@@ -27,10 +32,22 @@ works on a phone.
 
 ## Editing the training plan
 
-Click **✎ Edit plan** in the Plan vs actual section. You can change goals, the
-checkpoint result, pace ranges, the cadence target, coach notes, every session
-(date, type, description, distance, optional, milestone) and the gym days, and
-add or delete sessions. Changes show on the page straight away.
+Click **✎ Edit plan** in the Plan vs actual section. You can change:
+
+- **Races:** any number, each either a set distance (goal and stretch time) or a set
+  time like 6 hours (goal and fallback distance, lap length). Tick *cancelled* to
+  hide one without deleting it.
+- **Paces:** one range each for easy, long, steady and tempo runs. A block can have
+  its own ranges, and so can a single session.
+- **Sessions:** date, type, description, distance, optional, milestone, and planned
+  minutes for runs planned by time (those are then checked by time; the km is an estimate).
+- **Blocks** (the plan's phases), the cadence target, coach notes and gym days.
+
+A box with a mistake in it turns red and the line at the top says what's wrong;
+nothing saves until it's fixed. Changes show on the page straight away.
+
+Plans saved in the older format (a half marathon and an 800 m goal, paces "before and
+after the checkpoint") still open and show correctly; saving turns them into the new format.
 
 **Save to GitHub** writes `plan.json` to this repository, and the live page
 rebuilds itself about 2 minutes later. Saving needs a fine-grained GitHub token
@@ -58,6 +75,18 @@ check before anything is saved.
 
 Gym exercise details and the diet section aren't imported; gym days are kept from
 the current plan.
+
+**What it can't read yet.** The importer reads one layout: a table per phase with a
+`Week` column and one column per weekday. The 800 m → Tuffman plan (19 Dec 2026) also
+uses a table with one row per date and a week table with a "Mid-week" column holding
+several days (some planned by time). Given that plan, the importer now stops, says
+which parts it can't read, and changes nothing. That plan was entered by hand instead.
+Until the importer learns those layouts, change the plan with **✎ Edit plan**.
+
+If the AI reader fails (a model is down, or a week gets no answer), the result says
+**Read by code only** and lists the weeks nobody double-checked. It only says both
+readers agree when the AI really read every week. If the chosen NVIDIA model is down,
+retired or unknown, the importer tries a few others before giving up.
 
 ### Which AI
 
@@ -141,7 +170,8 @@ Garmin Personal API ──► pull.py ──► data/*.json ──► build.py �
 | `build.py` | Turns the data into a single self-contained `dashboard.html`. `--public` builds the copy for this site, with place names removed. |
 | `template.html` | The dashboard's layout, styles and charts, the plan editor and the import screens. |
 | `refresh.bat` | Fetches plan changes from GitHub, pulls new Garmin data and rebuilds the local dashboard. |
-| `config.json` | Title, race, units, default look, the repository, and the two public keys for imports. |
+| `config.json` | Title, a fallback subtitle, units, default look, the repository, and the two public keys for imports. Races live in `plan.json`. |
+| `og.png` | The picture shown when the page's link is shared (copied into the site by `build.py --public`). |
 | `plan.json` | The training plan, session by session, used by the plan vs actual panel. |
 | `plan_import.py`, `import_plan.bat` | Reads a Markdown plan (code reader + AI reader + checks + preview). |
 | `plan_worker.py`, `start_worker.bat` | The laptop worker for imports sent to "My laptop". |
@@ -208,4 +238,6 @@ importer's default).
 
 - GitHub pauses scheduled workflows after 60 days without commits to the repo. If
   that happens, it sends an email; re-enable the workflow under Actions.
-- The 800m estimate comes from the fastest 1 km split and is only a guide.
+- The 800 m estimate comes from the fastest 1 km split and is only a guide.
+- Sharing the link shows a preview card (title, a short description and `og.png`).
+  The page still asks search engines not to index it.

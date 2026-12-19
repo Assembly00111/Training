@@ -17,6 +17,7 @@ on:
       - "garmin.py"
       - "config.json"
       - "plan.json"
+      - "og.png"
       - ".github/workflows/update.yml"
 
 permissions:

@@ -1,61 +1,45 @@
 {
-  "name": "Half Marathon (Jan 3) to 800m (March)",
+  "version": 2,
+  "name": "800 m (mid-Feb) to Tuffman 6 Hours (20 Mar)",
   "start": "2026-11-11",
-  "checkpoint_passed": true,
-  "fast_from": "2026-11-26",
-  "goals": {
-    "800": {
-      "date": "2027-03-20",
+  "races": [
+    {
+      "name": "800 m",
+      "kind": "distance",
+      "km": 0.8,
+      "date": "2027-02-14",
       "goal": "2:15",
-      "stretch": "2:10"
+      "stretch": "2:12",
+      "note": "Date still “mid-Feb”. The plan says “Sat 14 Feb”, but 14 Feb 2027 is a Sunday; it's set to Sunday 14 Feb here. Once the date is fixed, move it in Edit plan and count back from race week."
     },
-    "half": {
-      "date": "2027-02-13",
-      "goal": "1:55:00",
-      "note": "Goal will be reviewed after 16 km on 19 Dec"
+    {
+      "name": "Tuffman 6 Hours",
+      "kind": "timed",
+      "hours": 6,
+      "date": "2027-03-20",
+      "goal_km": 50,
+      "fallback_km": 42.195,
+      "lap_m": 400,
+      "note": "400 m track at JLN Stadium, New Delhi. Run-walk from lap 1: 25 min running, 5 min brisk walking."
     }
-  },
+  ],
   "paces": {
-    "easy": {
-      "p200": [
-        390,
-        420
-      ],
-      "p155": [
-        375,
-        405
-      ]
-    },
-    "long": {
-      "p200": [
-        375,
-        405
-      ],
-      "p155": [
-        360,
-        390
-      ]
-    },
-    "tempo": {
-      "p200": [
-        335,
-        345
-      ],
-      "p155": [
-        320,
-        330
-      ]
-    },
-    "easy2": {
-      "p200": [
-        360,
-        390
-      ],
-      "p155": [
-        360,
-        390
-      ]
-    }
+    "easy": [
+      375,
+      405
+    ],
+    "long": [
+      360,
+      390
+    ],
+    "steady": [
+      355,
+      365
+    ],
+    "tempo": [
+      320,
+      330
+    ]
   },
   "cadence_target": [
     165,
@@ -64,14 +48,68 @@
   "phases": [
     {
       "n": 1,
-      "name": "Phase 1 · Half marathon build",
-      "from": "2027-01-04",
-      "to": "2027-02-13",
-      "first_week": 1
+      "short": "HM",
+      "name": "Half-marathon build (race cancelled)",
+      "from": "2026-11-09",
+      "to": "2026-11-26",
+      "first_week": 1,
+      "paces": {
+        "easy": [
+          390,
+          420
+        ],
+        "long": [
+          375,
+          405
+        ],
+        "tempo": [
+          335,
+          345
+        ]
+      }
     },
     {
       "n": 2,
-      "name": "Phase 2 · 800m build",
+      "short": "HM",
+      "name": "Half-marathon build (race cancelled)",
+      "from": "2026-11-27",
+      "to": "2026-12-18",
+      "first_week": 3,
+      "paces": {
+        "easy": [
+          375,
+          405
+        ],
+        "long": [
+          360,
+          390
+        ],
+        "tempo": [
+          320,
+          330
+        ]
+      }
+    },
+    {
+      "n": 3,
+      "short": "B1",
+      "name": "Block 1 · Home",
+      "from": "2026-12-19",
+      "to": "2027-01-05",
+      "first_week": 1
+    },
+    {
+      "n": 4,
+      "short": "B2",
+      "name": "Block 2 · 800 m",
+      "from": "2027-01-06",
+      "to": "2027-02-14",
+      "first_week": 1
+    },
+    {
+      "n": 5,
+      "short": "B3",
+      "name": "Block 3 · Tuffman",
       "from": "2027-02-15",
       "to": "2027-03-20",
       "first_week": 1
@@ -97,7 +135,7 @@
     },
     {
       "from": "2026-12-14",
-      "to": "2027-01-03",
+      "to": "2026-12-18",
       "days": {
         "Mon": "Gym A · push + core",
         "Wed": "Gym B · pull + core",
@@ -105,36 +143,303 @@
       }
     },
     {
+      "from": "2026-12-19",
+      "to": "2027-01-05",
+      "days": {
+        "Mon": "Home strength session (~40 min)",
+        "Wed": "Home strength session (~40 min)",
+        "Fri": "Home session, upper body only"
+      }
+    },
+    {
+      "from": "2027-01-06",
+      "to": "2027-01-10",
+      "days": {
+        "Thu": "Pull B (gym restarts)",
+        "Fri": "Legs A at 2 sets"
+      }
+    },
+    {
       "from": "2027-01-11",
-      "to": "2027-03-07",
+      "to": "2027-02-07",
       "days": {
         "Mon": "Legs A · strength",
-        "Tue": "Push",
-        "Thu": "Pull",
+        "Tue": "Push A",
+        "Thu": "Pull B",
         "Fri": "Legs B · power + arms"
       }
     },
     {
-      "from": "2027-03-08",
-      "to": "2027-03-14",
+      "from": "2027-02-08",
+      "to": "2027-02-14",
       "days": {
-        "Mon": "Light legs · race week"
+        "Mon": "Legs A, 2 sets of everything, nothing heavy (race week)"
+      }
+    },
+    {
+      "from": "2027-02-15",
+      "to": "2027-03-12",
+      "days": {
+        "Mon": "Legs A at 2 sets, then Push A",
+        "Thu": "Pull B + McGill trio"
       }
     }
   ],
-  "notes": [],
+  "notes": [
+    "The organisers cancelled the 3 Jan half marathon, so the plan was rebuilt on 19 Dec around the 800 m and the Tuffman 6 Hours.",
+    "Tuffman entry asks for a half marathon finished in the last two years. Check whether your solo 21 km runs count, or whether they want an official race result.",
+    "Paces are set for a 2:15 800 m and a 50 km Tuffman. Warm up before every run: 5 min walk, 5 min easy jog; before speed sessions add drills and 4 × 80 m strides."
+  ],
   "sessions": [
+    {
+      "d": "2026-11-11",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 4
+    },
+    {
+      "d": "2026-11-12",
+      "type": "tempo",
+      "title": "10 min easy + 10 min @ 5:40 + 5 min easy",
+      "km": 4.1
+    },
+    {
+      "d": "2026-11-14",
+      "type": "long",
+      "title": "Long run",
+      "km": 8
+    },
+    {
+      "d": "2026-11-16",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 4
+    },
+    {
+      "d": "2026-11-17",
+      "type": "intervals",
+      "title": "8 × 400 m @ 1:58, 90 s jog",
+      "km": 3.2
+    },
+    {
+      "d": "2026-11-18",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
+      "d": "2026-11-19",
+      "type": "tempo",
+      "title": "2 km + 3 km @ 5:40 + 1 km",
+      "km": 6
+    },
+    {
+      "d": "2026-11-21",
+      "type": "long",
+      "title": "Long run",
+      "km": 10
+    },
+    {
+      "d": "2026-11-23",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
+      "d": "2026-11-24",
+      "type": "intervals",
+      "title": "5 × 1 km @ 5:12, 2 min jog",
+      "km": 5
+    },
+    {
+      "d": "2026-11-25",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
+      "d": "2026-11-26",
+      "type": "tempo",
+      "title": "Checkpoint: 2 km + 5 km @ 5:35 + 1 km",
+      "km": 8,
+      "key": "Checkpoint tempo"
+    },
+    {
+      "d": "2026-11-28",
+      "type": "long",
+      "title": "Long run",
+      "km": 12,
+      "key": "First run past 10 km"
+    },
+    {
+      "d": "2026-12-01",
+      "type": "intervals",
+      "title": "4 × 1 km @ 5:12 (skip if a paper next morning)",
+      "km": 4,
+      "optional": true
+    },
+    {
+      "d": "2026-12-02",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 4
+    },
+    {
+      "d": "2026-12-05",
+      "type": "long",
+      "title": "Long run, easy",
+      "km": 10
+    },
+    {
+      "d": "2026-12-08",
+      "type": "intervals",
+      "title": "6 × 400 m @ 1:58",
+      "km": 2.4
+    },
+    {
+      "d": "2026-12-09",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 4
+    },
+    {
+      "d": "2026-12-12",
+      "type": "long",
+      "title": "Long run, easy",
+      "km": 13
+    },
+    {
+      "d": "2026-12-14",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
+      "d": "2026-12-15",
+      "type": "intervals",
+      "title": "6 × 1 km @ 5:10 (5:02), 90 s jog",
+      "km": 6
+    },
+    {
+      "d": "2026-12-16",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
+      "d": "2026-12-17",
+      "type": "tempo",
+      "title": "2 km + 6 km @ 5:38 (5:22) + 1 km",
+      "km": 9
+    },
+    {
+      "d": "2026-12-20",
+      "type": "easy",
+      "title": "4 km very easy, only if legs aren't sore (else rest)",
+      "km": 4,
+      "optional": true,
+      "pace": [
+        390,
+        420
+      ]
+    },
+    {
+      "d": "2026-12-21",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
+      "d": "2026-12-22",
+      "type": "intervals",
+      "title": "2 km + 8 × 200 m @ 35–36 s, 200 m jog + 1 km",
+      "km": 6
+    },
+    {
+      "d": "2026-12-23",
+      "type": "easy",
+      "title": "Easy run + 6 × 80 m strides",
+      "km": 5.5
+    },
+    {
+      "d": "2026-12-24",
+      "type": "tempo",
+      "title": "2 km + 4 km @ 5:25–5:30 + 1 km",
+      "km": 7,
+      "pace": [
+        325,
+        330
+      ]
+    },
+    {
+      "d": "2026-12-26",
+      "type": "long",
+      "title": "Long run",
+      "km": 12,
+      "pace": [
+        375,
+        390
+      ]
+    },
+    {
+      "d": "2026-12-28",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
+      "d": "2026-12-29",
+      "type": "intervals",
+      "title": "2 km + 6 × 300 m @ 51–52 s, 3 min walk/jog + 1 km",
+      "km": 6.5
+    },
+    {
+      "d": "2026-12-30",
+      "type": "easy",
+      "title": "Easy run + 6 × 80 m strides",
+      "km": 6.5
+    },
+    {
+      "d": "2026-12-31",
+      "type": "intervals",
+      "title": "2 km + 5 × 1 km @ 5:00, 90 s jog + 1 km",
+      "km": 9
+    },
+    {
+      "d": "2027-01-02",
+      "type": "long",
+      "title": "Long run",
+      "km": 14,
+      "pace": [
+        375,
+        390
+      ]
+    },
+    {
+      "d": "2027-01-04",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
     {
       "d": "2027-01-05",
       "type": "intervals",
-      "title": "Back on campus Wed; gym restarts Thu with Pull B and Fri with Legs A at 2 sets",
-      "km": 0
+      "title": "6 × 200 m @ 34–35 s, 200 m jog (rest instead if travelling)",
+      "km": 3,
+      "optional": true
+    },
+    {
+      "d": "2027-01-06",
+      "type": "easy",
+      "title": "Easy run (back on campus today)",
+      "km": 5,
+      "optional": true
     },
     {
       "d": "2027-01-07",
       "type": "intervals",
       "title": "8 × 200 m @ 34 s, 200 m jog",
-      "km": 1.6
+      "km": 5
     },
     {
       "d": "2027-01-09",
@@ -143,16 +448,28 @@
       "km": 14
     },
     {
+      "d": "2027-01-11",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
       "d": "2027-01-12",
       "type": "intervals",
       "title": "6 × 300 m @ 50 s, 3 min + 6 × 60 m accelerations",
-      "km": 1.8
+      "km": 6
+    },
+    {
+      "d": "2027-01-13",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
     },
     {
       "d": "2027-01-14",
       "type": "intervals",
       "title": "5 × 1 km @ 4:55, 90 s jog",
-      "km": 5
+      "km": 8
     },
     {
       "d": "2027-01-16",
@@ -161,34 +478,59 @@
       "km": 14
     },
     {
+      "d": "2027-01-18",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
       "d": "2027-01-19",
       "type": "intervals",
       "title": "3 × (400 m @ 67 + 200 m @ 33), 4 min between sets",
-      "km": 1.8
+      "km": 5
+    },
+    {
+      "d": "2027-01-20",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
     },
     {
       "d": "2027-01-21",
       "type": "intervals",
       "title": "3 × 600 m @ 1:44, 5 min",
-      "km": 1.8
+      "km": 5
     },
     {
       "d": "2027-01-23",
       "type": "long",
       "title": "Long run",
-      "km": 16
+      "km": 16,
+      "key": "Longest run of the 800 m block"
+    },
+    {
+      "d": "2027-01-25",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
     },
     {
       "d": "2027-01-26",
       "type": "intervals",
       "title": "8 × 300 m @ 49 s, 3 min",
-      "km": 2.4
+      "km": 7
+    },
+    {
+      "d": "2027-01-27",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
     },
     {
       "d": "2027-01-28",
       "type": "intervals",
       "title": "2 × (600 m @ 1:42 + 200 m @ 32), 6 min",
-      "km": 1.6
+      "km": 4.5
     },
     {
       "d": "2027-01-30",
@@ -197,16 +539,28 @@
       "km": 12
     },
     {
+      "d": "2027-02-01",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
       "d": "2027-02-02",
       "type": "intervals",
       "title": "500 m @ 1:24 + 300 m @ 49 + 200 m @ 31, 5 min between",
-      "km": 1
+      "km": 4
+    },
+    {
+      "d": "2027-02-03",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
     },
     {
       "d": "2027-02-04",
       "type": "intervals",
       "title": "600 m time trial, all-out (1:38 points to about 2:12)",
-      "km": 0.6,
+      "km": 3.5,
       "key": "600 m time trial"
     },
     {
@@ -216,68 +570,199 @@
       "km": 10
     },
     {
+      "d": "2027-02-08",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
       "d": "2027-02-09",
       "type": "intervals",
       "title": "4 × 200 m @ 32 s, relaxed",
-      "km": 0.8
+      "km": 3.5
+    },
+    {
+      "d": "2027-02-10",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
     },
     {
       "d": "2027-02-11",
-      "type": "intervals",
-      "title": "3 × 150 m strides",
-      "km": 0.5
+      "type": "easy",
+      "title": "Easy jog + 3 × 150 m strides",
+      "km": 3
     },
     {
-      "d": "2027-02-13",
+      "d": "2027-02-14",
       "type": "race",
-      "title": "Half marathon race",
-      "km": 21.1,
-      "key": "Half marathon"
+      "title": "800 m race: 200 m in 33 s, 400 m in 66–67 s, 600 m in 1:40–1:41",
+      "km": 3.5,
+      "key": "800 m race"
+    },
+    {
+      "d": "2027-02-16",
+      "type": "easy",
+      "title": "Easy run (recovery week)",
+      "km": 5
+    },
+    {
+      "d": "2027-02-17",
+      "type": "easy",
+      "title": "Easy run (recovery week)",
+      "km": 6
+    },
+    {
+      "d": "2027-02-18",
+      "type": "easy",
+      "title": "Easy run (recovery week)",
+      "km": 6
     },
     {
       "d": "2027-02-20",
-      "type": "easy2",
-      "title": "2 h run-walk",
-      "km": 0
+      "type": "long",
+      "title": "2 h run-walk: run 25 min, walk 5 min",
+      "km": 16.7,
+      "min": 120,
+      "pace": [
+        420,
+        440
+      ]
+    },
+    {
+      "d": "2027-02-23",
+      "type": "easy",
+      "title": "8 km with 6 × 1 min pickups",
+      "km": 8
+    },
+    {
+      "d": "2027-02-24",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 6
+    },
+    {
+      "d": "2027-02-25",
+      "type": "steady",
+      "title": "10 km @ 6:00",
+      "km": 10,
+      "pace": [
+        355,
+        365
+      ]
     },
     {
       "d": "2027-02-27",
       "type": "long",
       "title": "2 h 30 run-walk",
-      "km": 0
+      "km": 20.9,
+      "min": 150,
+      "pace": [
+        420,
+        440
+      ]
     },
     {
       "d": "2027-02-28",
-      "type": "easy2",
+      "type": "easy",
       "title": "45 min easy",
-      "km": 6.9
+      "km": 6.9,
+      "min": 45
+    },
+    {
+      "d": "2027-03-02",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 8
+    },
+    {
+      "d": "2027-03-03",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 6
+    },
+    {
+      "d": "2027-03-04",
+      "type": "steady",
+      "title": "10 km @ 6:00",
+      "km": 10,
+      "pace": [
+        355,
+        365
+      ]
     },
     {
       "d": "2027-03-06",
-      "type": "race",
-      "title": "800 m race",
-      "km": 3.8,
-      "key": "Race"
+      "type": "long",
+      "title": "3 h 15 run-walk on a 400 m ground, full race fuelling",
+      "km": 27.2,
+      "min": 195,
+      "pace": [
+        420,
+        440
+      ],
+      "key": "3 h 15 run-walk"
     },
     {
       "d": "2027-03-07",
-      "type": "easy2",
-      "title": "1 h easy",
-      "km": 0
+      "type": "easy",
+      "title": "1 h easy (drop this first if the knee, back or Achilles complains)",
+      "km": 9.2,
+      "min": 60
+    },
+    {
+      "d": "2027-03-09",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 8
+    },
+    {
+      "d": "2027-03-11",
+      "type": "tempo",
+      "title": "8 km with 4 km @ 6:00",
+      "km": 8,
+      "pace": [
+        355,
+        365
+      ]
     },
     {
       "d": "2027-03-13",
-      "type": "race",
-      "title": "800 m race",
-      "km": 3.8,
-      "key": "Race"
+      "type": "long",
+      "title": "1 h 45 race rehearsal: same kit, food and time of day as your race slot",
+      "km": 14.6,
+      "min": 105,
+      "pace": [
+        420,
+        440
+      ],
+      "key": "Race rehearsal"
+    },
+    {
+      "d": "2027-03-15",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 5
+    },
+    {
+      "d": "2027-03-16",
+      "type": "easy",
+      "title": "Easy run + strides",
+      "km": 6.3
+    },
+    {
+      "d": "2027-03-17",
+      "type": "easy",
+      "title": "Easy run",
+      "km": 4
     },
     {
       "d": "2027-03-20",
       "type": "race",
-      "title": "800 m race",
-      "km": 3.8,
-      "key": "Race"
+      "title": "Tuffman 6 Hours: run 25 min at 6:40–6:50/km, walk 5 min, from lap 1",
+      "km": 50,
+      "min": 360,
+      "key": "Tuffman 6 Hours"
     }
   ]
 }

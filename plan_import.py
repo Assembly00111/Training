@@ -406,6 +406,13 @@ def ollama_up():
 
 NVIDIA = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+# Tried in order when the chosen model is down, retired or unknown. Each is probed with one quick request first.
+NVIDIA_FALLBACKS = ["nvidia/llama-3.3-nemotron-super-49b-v1.5", "meta/llama-4-maverick-17b-128e-instruct",
+                    "qwen/qwen3-next-80b-a3b-instruct", "mistralai/mistral-medium-3-instruct"]
+
+
+class ModelUnavailable(Exception):
+    """NVIDIA says this model can't be used right now (degraded, retired or unknown)."""
 PRIVACY_NAME = None   # the runner's name, taken from the plan title and swapped out before anything is sent to NVIDIA
 
 
@@ -422,7 +429,7 @@ def nvidia_key():
     return ""
 
 
-def ask_nvidia(model, prompt, schema, timeout=180):
+def ask_nvidia(model, prompt, schema, timeout=180, attempts=5):
     if PRIVACY_NAME:
         prompt = re.sub(rf"\b{re.escape(PRIVACY_NAME)}\b('s)?", "the runner", prompt, flags=re.I)
     body = {"model": model, "temperature": 0, "max_tokens": 2048,
@@ -432,7 +439,7 @@ def ask_nvidia(model, prompt, schema, timeout=180):
     req = urllib.request.Request(NVIDIA, data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "Accept": "application/json",
                                           "Authorization": "Bearer " + nvidia_key()})
-    for attempt in range(5):
+    for attempt in range(attempts):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 text = json.loads(r.read())["choices"][0]["message"]["content"] or ""
@@ -440,20 +447,39 @@ def ask_nvidia(model, prompt, schema, timeout=180):
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 raise SystemExit("\n\n  NVIDIA refused the key (HTTP %d). Check NVIDIA_API_KEY in .env.local, or run with --local." % e.code)
-            if e.code == 404:
-                raise SystemExit(f"\n\n  NVIDIA doesn't offer the model '{model}'. Change \"import_nvidia_model\" in config.json.")
-            if e.code in (429, 500, 502, 503, 504) and attempt < 4:
+            detail = ""
+            try:
+                detail = e.read().decode("utf-8", "replace")[:300]
+            except Exception:
+                pass
+            if e.code in (404, 410) or (e.code == 400 and re.search(r"DEGRADED|not found|unavailable|deprecated|cannot be invoked", detail, re.I)):
+                raise ModelUnavailable(f"{model}: HTTP {e.code} {detail}".strip())
+            if e.code in (429, 500, 502, 503, 504) and attempt < attempts - 1:
                 time.sleep(5 * (attempt + 1))
                 continue
             raise
         except (urllib.error.URLError, TimeoutError, ConnectionError):   # slow queue or dropped connection: try again
-            if attempt < 4:
+            if attempt < attempts - 1:
                 time.sleep(5 * (attempt + 1))
                 continue
             raise
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
     m = re.search(r"\{.*\}", text, re.S)
     return json.loads(m.group(0) if m else text)
+
+
+def pick_nvidia_model(first):
+    """The first model in [first, fallbacks...] that answers a tiny request. None if none do."""
+    schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
+    for m in [first] + [x for x in NVIDIA_FALLBACKS if x != first]:
+        try:
+            ask_nvidia(m, 'Reply with {"ok": true}.', schema, timeout=60, attempts=1)
+            return m
+        except SystemExit:
+            raise
+        except Exception as e:
+            print(f"  NVIDIA model {m} isn't usable right now ({str(e)[:120]}). Trying the next one.")
+    return None
 
 
 def ask_ai(model, prompt, schema, num_ctx=8192, timeout=1800, think=True):
@@ -562,7 +588,7 @@ def compare(plan_read, ai_weeks):
     for w, ai in zip(plan_read["weeks"], ai_weeks):
         name = f"Phase {w['phase']} week {w['wk']} ({w['label']})"
         if ai is None:
-            flags.append(("warn", f"{name}: the AI reader didn't answer for this week, so it's checked by code only."))
+            flags.append(("attn", f"{name}: read by code only. The AI reader didn't answer for this week, so nothing double-checked it."))
             continue
         code = sorted((s["day"], norm_type(s["type"])) for s in w["sessions"])
         mine = sorted((s["day"], s["type"]) for s in ai)
@@ -576,6 +602,30 @@ def compare(plan_read, ai_weeks):
         if code_opt != ai_opt:
             flags.append(("minor", f"{name}: optional days differ. Code: {', '.join(code_opt) or 'none'}; AI: {', '.join(ai_opt) or 'none'}."))
     return flags
+
+
+def coverage_checks(md, plan_read):
+    """Errors when the code reader plainly missed part of the plan. Any of these stops the import."""
+    errs = []
+    ds = sorted(date.fromisoformat(s["d"]) for s in plan_read["sessions"])
+    if ds:
+        for a, b in zip(ds, ds[1:]):         # a hole in the middle of the plan (a plan may start well after its header date)
+            if (b - a).days > 10:
+                errs.append(("error", f"No sessions were read between {a:%d %b %Y} and {b:%d %b %Y} ({(b - a).days} days). "
+                                      "Part of the plan is in a layout this importer can't read yet."))
+    for ln in md.split("\n"):
+        cells = [c.strip().lower() for c in ln.strip().strip("|").split("|")] if ln.lstrip().startswith("|") else []
+        if cells and cells[0] in ("date", "day") and any(re.search(r"\brun\b|session", c) for c in cells[1:]):
+            errs.append(("error", "The plan has a day-by-day table (one row per date). This importer only reads tables with a "
+                                  "Week column and weekday columns (Mon, Tue...), so those days would be lost."))
+            break
+    for ln in md.split("\n"):
+        cells = [c.strip().lower() for c in ln.strip().strip("|").split("|")] if ln.lstrip().startswith("|") else []
+        if cells and cells[0] == "week" and any(re.search(r"mid-?week", c) for c in cells[1:]):
+            errs.append(("error", "The plan has a week table with a 'Mid-week' column (several days in one cell, some planned by time). "
+                                  "This importer can't split those cells yet."))
+            break
+    return errs
 
 
 def rule_checks(plan_read):
@@ -637,7 +687,10 @@ def settings_checks(code, ai):
 
 # ---------------------------------------------------------------- build the new plan
 def build_plan(current, read, st, ai_settings):
-    new = json.loads(json.dumps(current)) if current else {}
+    if current and "races" in current:   # newer plan format: start fresh, keep only what this importer doesn't read
+        new = {k: json.loads(json.dumps(current[k])) for k in ("name", "gym", "cadence_target") if k in current}
+    else:
+        new = json.loads(json.dumps(current)) if current else {}
     start = read["start"]
     sessions = []
     cur_by_key = {(s["d"], norm_type(s["type"])): s for s in (current or {}).get("sessions", [])}
@@ -807,8 +860,18 @@ def main():
         sys.exit(1)
 
     flags = list(read["issues"])
+    cover = coverage_checks(md, read)
+    if cover:
+        msg = ("This plan can't be imported yet, so nothing was changed. " + " ".join(t for _, t in cover) +
+               " Edit the plan on the dashboard instead (Edit plan), or ask for the importer to be taught this layout.")
+        print("\n  " + msg)
+        if CI_OUT:
+            ci_write({"ok": False, "error": msg})
+            return                     # (an exit here would be caught below and its message replaced)
+        sys.exit(2)
     ai_used = False
     ai_settings = None
+    ai_checked = ai_total = 0
     if "--no-ai" in sys.argv:
         flags.append(("warn", "Second reader switched off (--no-ai): only the code reader and rule checks were used."))
     elif backend == "nvidia" and not has_key:
@@ -818,12 +881,23 @@ def main():
         flags.append(("attn", "Ollama isn't running, so there was no second reader. Start Ollama and import again for the full check."))
         print("  Second reader   Ollama isn't running. Continuing with code and rule checks only.")
     else:
-        t0 = time.time()
-        ai_weeks, ai_settings = second_reader(md, read, model, bar, think=cfg.get("import_think", True))
-        print(f"\n  Second reader   done in {time.time() - t0:.0f}s")
-        flags += compare(read, ai_weeks)
-        flags += settings_checks(st, ai_settings)
-        ai_used = True
+        if model.startswith("nvidia:"):
+            ok = pick_nvidia_model(model[len("nvidia:"):])
+            if ok is None:
+                flags.append(("attn", "Read by code only: none of the NVIDIA models answered (they may be down). Nothing double-checked this plan."))
+                model = None
+            else:
+                model = "nvidia:" + ok
+        if model:
+            t0 = time.time()
+            ai_weeks, ai_settings = second_reader(md, read, model, bar, think=cfg.get("import_think", True))
+            print(f"\n  Second reader   done in {time.time() - t0:.0f}s")
+            flags += compare(read, ai_weeks)
+            flags += settings_checks(st, ai_settings)
+            ai_total, ai_checked = len(ai_weeks), sum(1 for w in ai_weeks if w is not None)
+            ai_used = ai_checked > 0
+            if ai_settings is None:
+                flags.append(("attn", "Read by code only for the goals and checkpoint: the AI reader didn't answer those questions."))
     flags += rule_checks(read)
 
     new = build_plan(current, read, st, ai_settings)
@@ -831,7 +905,7 @@ def main():
     order = {"error": 0, "attn": 1, "warn": 2, "minor": 3}
     flags.sort(key=lambda f: order[f[0]])
     PREVIEW_FILE.parent.mkdir(exist_ok=True)
-    PREVIEW_FILE.write_text(preview_html(src.name, new, ch, flags, ai_used, model), encoding="utf-8")
+    PREVIEW_FILE.write_text(preview_html(src.name, new, ch, flags, ai_used, model or "none"), encoding="utf-8")
     n_attn = sum(1 for k, _ in flags if k in ("attn", "error"))
     print(f"\n  Result          {len(new['sessions'])} sessions · {len(ch['added'])} added, {len(ch['removed'])} removed, {len(ch['changed'])} changed · "
           f"{len(ch['settings'])} settings changed · {n_attn} item(s) to check")
@@ -843,6 +917,7 @@ def main():
         webbrowser.open(PREVIEW_FILE.as_uri())
     if CI_OUT:
         ci_write({"ok": True, "model": model.replace("nvidia:", "") if ai_used else None, "ai_used": ai_used,
+                  "ai_weeks_checked": ai_checked, "ai_weeks_total": ai_total,
                   "flags": flags, "counts": {k: len(v) for k, v in ch.items()},
                   "changes": {"added": ch["added"], "removed": ch["removed"],
                               "changed": [{"old": o, "new": n, "fields": f} for o, n, f in ch["changed"]],

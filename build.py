@@ -5,8 +5,10 @@
   python build.py --public   build the public copy (site/index.html) with
                              place names removed from activity names
 """
+import html as htmlmod
 import json
 import re
+import shutil
 import sys
 import webbrowser
 from datetime import datetime
@@ -18,9 +20,7 @@ OUT = ROOT / "dashboard.html"
 
 DEFAULT_CONFIG = {
     "title": "My Training",
-    "race": {"name": "Half Marathon", "date": "2027-01-03",
-             "distance_km": 21.0975, "long_run_target_km": 18},
-    "goal": "A faster 800m",
+    "goal": "Training log",
     "units": "km",
     "default_theme": "watch",
 }
@@ -186,10 +186,26 @@ def main():
 
     data_js = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     template = (ROOT / "template.html").read_text(encoding="utf-8")
-    html = template.replace("/*__DATA__*/null", data_js).replace("__TITLE__", cfg.get("title", "My Training"))
+    # Link previews (og:image needs a full address, so it points at the GitHub Pages copy).
+    site_url = ""
+    if cfg.get("repo") and "/" in cfg["repo"]:
+        owner, name = cfg["repo"].split("/", 1)
+        site_url = f"https://{owner.lower()}.github.io/{name}/"
+    site_url = cfg.get("site_url", site_url)
+    esc = lambda s: htmlmod.escape(str(s), quote=True)
+    fills = {
+        "__TITLE__": esc(cfg.get("title", "My Training")),
+        "__DESC__": esc(cfg.get("description", "A running dashboard: weekly distance, pace, the training plan against what was actually run, and progress toward the next race.")),
+        "__URL__": esc(site_url),
+    }
+    for k, v in fills.items():   # fill the page first, so nothing in the data can be mistaken for a placeholder
+        template = template.replace(k, v)
+    html = template.replace("/*__DATA__*/null", data_js, 1)
     out = ROOT / "site" / "index.html" if public else OUT
     out.parent.mkdir(exist_ok=True)
     out.write_text(html, encoding="utf-8")
+    if public and (ROOT / "og.png").exists():
+        shutil.copyfile(ROOT / "og.png", out.parent / "og.png")
     print(f"Built {out} from {len(acts)} activities{' (place names removed)' if public else ''}.")
     if not public and "--no-open" not in sys.argv:
         webbrowser.open(OUT.as_uri())

@@ -5,20 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>__TITLE__</title>
+<meta name="description" content="__DESC__">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#08090b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="__TITLE__">
+<meta property="og:title" content="__TITLE__">
+<meta property="og:description" content="__DESC__">
+<meta property="og:url" content="__URL__">
+<meta property="og:image" content="__URL__og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="__TITLE__: a dark running dashboard with weekly distance bars and a pace trend line.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="__TITLE__">
+<meta name="twitter:description" content="__DESC__">
+<meta name="twitter:image" content="__URL__og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2308090b'/%3E%3Cpath d='M7 22 L13 14 L18 19 L25 9' fill='none' stroke='%2339d98a' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root, [data-theme="watch"] {
   color-scheme: dark;
-  --bg:#08090b; --card:#121317; --card2:#191a1f; --ink:#f0efec; --ink2:#c3c2b7; --muted:#8b8a85;
-  --grid:#24252a; --axis:#3a3b40; --border:rgba(255,255,255,.08); --accent:#39d98a; --accent-ink:#06120b;
-  --good:#2fbf4f; --bad:#e66767; --warn:#fab219; --track:#23262b;
+  --bg:#08090b; --card:#121317; --card2:#191b1f; --ink:#ecedf0; --ink2:#b7bbc3; --muted:#878b95;
+  --grid:#24262a; --axis:#393c41; --border:rgba(200,215,240,.08); --accent:#39d98a; --accent-ink:#06120b;
+  --good:#2fbf4f; --bad:#e66767; --warn:#fab219; --track:#23252b; --shadow:0 10px 28px -6px rgba(2,4,10,.6);
   --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767;
   --hw:700; --ht:none; --hs:normal; --radius:16px; --cardtop:transparent;
 }
 [data-theme="log"] {
   color-scheme: light;
-  --bg:#f3f2ee; --card:#fcfcfb; --card2:#f4f3ef; --ink:#0b0b0b; --ink2:#52514e; --muted:#7d7b75;
-  --grid:#e6e5df; --axis:#c3c2b7; --border:rgba(11,11,11,.08); --accent:#2a78d6; --accent-ink:#ffffff;
-  --good:#006300; --bad:#d03b3b; --warn:#9a6200; --track:#e6e5df;
+  --bg:#f3f2ee; --card:#fcfcfb; --card2:#f4f3ef; --ink:#0c0c0a; --ink2:#54524c; --muted:#6c6a61;
+  --grid:#e6e5df; --axis:#c3c1b7; --border:rgba(40,36,20,.09); --accent:#2a78d6; --accent-ink:#ffffff;
+  --good:#006300; --bad:#d03b3b; --warn:#9a6200; --track:#e6e5df; --shadow:0 10px 28px -8px rgba(60,52,30,.22);
   --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948;
   --hw:650; --ht:none; --hs:normal; --radius:10px; --cardtop:transparent;
 }
@@ -26,21 +44,29 @@
   color-scheme: dark;
   --bg:#050505; --card:#141414; --card2:#1c1c1c; --ink:#ffffff; --ink2:#d6d6d6; --muted:#8e8e8e;
   --grid:#262626; --axis:#3d3d3d; --border:rgba(255,255,255,.07); --accent:#ff4d2e; --accent-ink:#0a0a0a;
-  --good:#2fbf4f; --bad:#ff6b6b; --warn:#fab219; --track:#2a2a2a;
+  --good:#2fbf4f; --bad:#ff6b6b; --warn:#fab219; --track:#2a2a2a; --shadow:0 10px 28px -6px rgba(0,0,0,.6);
   --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767;
   --hw:900; --ht:uppercase; --hs:italic; --radius:4px; --cardtop:var(--accent);
 }
 [data-theme="trail"] {
   color-scheme: light;
-  --bg:#e9e3d3; --card:#f7f3e9; --card2:#efe9db; --ink:#26261f; --ink2:#55534a; --muted:#7f7c6e;
-  --grid:#e0d9c7; --axis:#c4bca6; --border:rgba(60,50,20,.10); --accent:#4f7a3a; --accent-ink:#ffffff;
-  --good:#3d6b23; --bad:#b8432c; --warn:#93600a; --track:#e3dccb;
+  --bg:#e9e3d3; --card:#f7f3e9; --card2:#efeadb; --ink:#26241f; --ink2:#55524a; --muted:#69655a;
+  --grid:#e0d9c7; --axis:#c4bca6; --border:rgba(60,48,20,.10); --accent:#4f7a3a; --accent-ink:#ffffff;
+  --good:#3d6b23; --bad:#b8432c; --warn:#93600a; --track:#e3ddcb; --shadow:0 10px 28px -8px rgba(70,56,20,.25);
   --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948;
   --hw:700; --ht:none; --hs:normal; --radius:14px; --cardtop:transparent;
 }
 * { box-sizing:border-box; }
 html, body { margin:0; background:var(--bg); color:var(--ink); }
-body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased; transition:background .2s; }
+html { overflow-x:clip; }
+body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased;
+  font-variant-numeric:slashed-zero; font-feature-settings:"zero" 1; min-height:100vh; min-height:100svh; overflow-x:clip; }
+button { white-space:nowrap; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+#pe :focus-visible { outline-offset:1px; }
+/* Opening quote marks hang in the margin so the text, not the quote mark, lines up. */
+p, .note, .fine { hanging-punctuation:first; }
+.hang { margin-left:-.42em; }
 .wrap { max-width:1180px; margin:0 auto; padding:24px 16px 48px; }
 h1,h2,h3 { margin:0; font-weight:var(--hw); text-transform:var(--ht); font-style:var(--hs); letter-spacing:-.01em; }
 h1 { font-size:28px; }
@@ -49,7 +75,8 @@ h3 { font-size:14px; color:var(--ink); }
 .sub { color:var(--muted); font-size:13px; }
 .muted { color:var(--muted); }
 header.top { position:relative; display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end; justify-content:space-between; padding:8px 0 18px; overflow:hidden; }
-header.top .mtn { position:absolute; inset:auto 0 0 0; height:90px; display:none; pointer-events:none; opacity:.9; }
+header.top .mtn { position:absolute; inset:auto 0 0 0; height:90px; display:none; pointer-events:none; }
+header.top .mtn .m1 { fill:color-mix(in srgb, var(--accent) 22%, var(--bg)); } header.top .mtn .m2 { fill:color-mix(in srgb, var(--accent) 45%, var(--bg)); }
 [data-theme="trail"] header.top { padding-bottom:70px; }
 [data-theme="trail"] header.top .mtn { display:block; }
 [data-theme="race"] h1 { font-size:34px; letter-spacing:-.02em; }
@@ -73,7 +100,9 @@ header.top .mtn { position:absolute; inset:auto 0 0 0; height:90px; display:none
 .delta { font-size:12.5px; font-weight:600; display:inline-flex; gap:4px; align-items:center; }
 .delta.up { color:var(--good); } .delta.down { color:var(--bad); } .delta.flat { color:var(--muted); }
 .kv { display:grid; grid-template-columns:1fr auto; gap:6px 12px; margin-top:12px; font-size:13px; }
-.kv dt { color:var(--ink2); } .kv dd { margin:0; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
+.kv dt { color:var(--ink2); } .kv dd { margin:0; font-weight:600; text-align:right; font-variant-numeric:tabular-nums slashed-zero; }
+.lead { margin-top:12px; font-size:12.5px; color:var(--ink2); } .lead b { color:var(--ink); }
+.fine { margin:8px 0 0; font-size:12px; color:var(--ink2); }
 .meter { height:8px; border-radius:999px; background:var(--track); overflow:hidden; margin:8px 0 4px; }
 .meter > i { display:block; height:100%; background:var(--accent); border-radius:999px; }
 .count { display:flex; align-items:baseline; gap:8px; }
@@ -85,7 +114,7 @@ header.top .mtn { position:absolute; inset:auto 0 0 0; height:90px; display:none
 .chart-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
 .chart { width:100%; min-height:180px; position:relative; }
 .chart svg { display:block; overflow:visible; touch-action:pan-y; }
-.chart text { fill:var(--muted); font-size:11px; font-family:inherit; font-variant-numeric:tabular-nums; }
+.chart text { fill:var(--muted); font-size:11px; font-family:inherit; font-variant-numeric:tabular-nums slashed-zero; }
 .chart .vlab { fill:var(--ink); font-weight:600; font-size:11.5px; }
 .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--ink2); margin-top:8px; }
 .legend span { display:inline-flex; align-items:center; gap:6px; }
@@ -93,59 +122,64 @@ header.top .mtn { position:absolute; inset:auto 0 0 0; height:90px; display:none
 .legend i.ln { height:3px; width:14px; border-radius:2px; }
 .empty { color:var(--muted); padding:40px 0; text-align:center; font-size:13px; }
 table { width:100%; border-collapse:collapse; font-size:13px; }
-th { text-align:left; font-weight:500; color:var(--muted); font-size:11.5px; padding:6px 8px; border-bottom:1px solid var(--grid); text-transform:var(--ht); }
-td { white-space:nowrap; padding:7px 8px; border-bottom:1px solid var(--grid); font-variant-numeric:tabular-nums; }
+th { text-align:left; font-weight:500; color:var(--muted); font-size:11.5px; padding:6px 8px; text-transform:var(--ht); }
+td { white-space:nowrap; padding:7px 8px; font-variant-numeric:tabular-nums slashed-zero; }
 td.nm { white-space:normal; }
-tr:last-child td { border-bottom:none; }
+tbody tr:nth-child(even) td { background:color-mix(in srgb, var(--card2) 55%, transparent); }
+tbody tr td:first-child { border-radius:6px 0 0 6px; } tbody tr td:last-child { border-radius:0 6px 6px 0; }
+.tot td { background:none !important; }
 td.r, th.r { text-align:right; }
 .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; vertical-align:middle; }
 .tot td { font-weight:650; }
 .rec { display:flex; flex-direction:column; gap:2px; }
 .rec .big { font-size:24px; }
 .note { font-size:12.5px; color:var(--ink2); background:var(--card2); border-radius:calc(var(--radius) - 4px); padding:12px 14px; }
-#tip { position:fixed; z-index:50; pointer-events:none; display:none; background:var(--card2); color:var(--ink); border:1px solid var(--border); box-shadow:0 8px 24px rgba(0,0,0,.25); border-radius:10px; padding:9px 11px; font-size:12px; line-height:1.5; max-width:260px; }
+#tip { position:fixed; z-index:50; pointer-events:none; display:none; background:var(--card2); color:var(--ink); border:1px solid var(--border); box-shadow:var(--shadow); border-radius:10px; padding:9px 11px; font-size:12px; line-height:1.5; max-width:260px; }
 #tip b { font-weight:650; }
 #tip .row { display:flex; justify-content:space-between; gap:14px; }
-#tip .row span:last-child { font-weight:600; font-variant-numeric:tabular-nums; }
+#tip .row span:last-child { font-weight:600; font-variant-numeric:tabular-nums slashed-zero; }
 .pill { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:999px; background:var(--card2); white-space:nowrap; }
 .pill.done { color:var(--good); } .pill.fast { color:var(--warn); } .pill.miss { color:var(--bad); } .pill.up, .pill.skip { color:var(--muted); } .pill.today { color:var(--accent); }
-.wk { display:grid; grid-template-columns:40px 1fr auto; gap:4px 12px; align-items:start; padding:9px 6px; border-bottom:1px solid var(--grid); }
-.wk:last-child { border-bottom:none; }
+.wk { display:grid; grid-template-columns:40px 1fr auto; gap:4px 12px; align-items:start; padding:9px 0; }
 .wk .day { font-size:12px; color:var(--muted); font-weight:600; line-height:1.3; }
 .wk .day b { display:block; color:var(--ink); font-size:14px; }
 .wk .what { font-size:13px; min-width:0; }
 .wk .what .tgt { color:var(--muted); font-size:12px; }
 .wk .what .act { color:var(--ink2); font-size:12px; margin-top:2px; }
 .wk .what .gym { color:var(--muted); font-size:12px; margin-top:2px; }
-.wk.now { background:color-mix(in srgb, var(--accent) 9%, transparent); border-radius:8px; }
+.wk.now { background:color-mix(in srgb, var(--accent) 9%, transparent); border-radius:8px; margin:0 -10px; padding:9px 10px; }
 .chip { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding:1px 6px; border-radius:4px; margin-right:6px; background:var(--card2); color:var(--ink2); vertical-align:1px; }
-.keyrow { display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:10px 0; border-bottom:1px solid var(--grid); font-size:13px; }
-.keyrow:last-of-type { border-bottom:none; }
+.keyrow { display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:9px 0; font-size:13px; }
 .plan-head { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
 .plan-head h2 { margin-bottom:4px; }
 .pe-open { font:inherit; font-size:12.5px; font-weight:600; border:1px solid var(--border); background:var(--card); color:var(--ink); padding:7px 14px; border-radius:999px; cursor:pointer; }
 .pe-open:hover { border-color:var(--accent); }
 .notes { margin-top:10px; display:flex; flex-direction:column; gap:8px; }
-dialog#pe { width:min(1000px, calc(100vw - 16px)); max-height:calc(100vh - 32px); padding:0; border:1px solid var(--border); border-radius:var(--radius); background:var(--card); color:var(--ink); }
+dialog#pe { width:min(1000px, calc(100vw - 16px)); max-height:calc(100vh - 32px); max-height:calc(100svh - 32px); box-shadow:var(--shadow); padding:0; border:1px solid var(--border); border-radius:var(--radius); background:var(--card); color:var(--ink); }
 dialog#pe::backdrop { background:rgba(0,0,0,.55); }
 .pe-top { position:sticky; top:0; z-index:2; background:var(--card); border-bottom:1px solid var(--grid); padding:14px 18px; display:flex; flex-direction:column; gap:10px; }
 .pe-top .row1 { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
 .pe-top .row2 { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12.5px; color:var(--ink2); }
 #pe-body { padding:6px 18px 24px; }
-#pe-body section { padding:14px 0; border-bottom:1px solid var(--grid); }
-#pe-body section:last-child { border-bottom:none; }
+#pe-body section { padding:14px 0 18px; }
 #pe-body h3 { margin-bottom:6px; }
 #pe input, #pe select, #pe textarea { font:inherit; font-size:13px; color:var(--ink); background:var(--card2); border:1px solid var(--border); border-radius:6px; padding:5px 7px; min-width:0; }
 #pe input.bad { border-color:var(--bad); }
 #pe textarea { width:100%; margin-top:6px; resize:vertical; }
-#pe label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
+#pe label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); min-width:0; }
 #pe label.pe-chk { flex-direction:row; align-items:center; gap:5px; white-space:nowrap; }
 .pe-grid4 { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; margin-top:8px; }
 .pe-grid4 .span2 { grid-column:span 2; }
 .pe-paces { margin-top:12px; } .pe-paces td { padding:4px 6px; } .pe-paces input { width:120px; }
 .pe-week { margin-top:12px; }
 .pe-wkhead { display:flex; align-items:baseline; gap:8px; font-size:13px; margin-bottom:4px; flex-wrap:wrap; }
-.pe-row { display:grid; grid-template-columns:136px 150px minmax(160px, 1fr) 86px auto 170px 30px; gap:6px; align-items:center; padding:4px 0; }
+.pe-row { display:grid; grid-template-columns:136px 140px minmax(160px, 1fr) 96px 96px 30px; gap:6px; align-items:center; padding:6px 0 10px; }
+.pe-row .pe-pace { grid-column:span 2; } .pe-row .pe-key { grid-column:span 3; }
+.pe-gym.pe-race { position:relative; display:block; padding:12px 44px 12px 12px; }
+.pe-choice { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-top:10px; }
+.pe-choice > div { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+.pe-choice > div.last { border-color:var(--accent); }
+.pe-choice p { margin:0; color:var(--ink2); font-size:12.5px; flex:1; }
 .pe-km { display:flex; align-items:center; gap:4px; font-size:12px; color:var(--muted); } .pe-km input { width:58px; }
 .pe-gym { display:grid; grid-template-columns:150px 150px 30px; gap:8px; align-items:end; margin-top:10px; padding:10px; background:var(--card2); border-radius:8px; }
 .pe-days { grid-column:1 / -1; display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; }
@@ -166,17 +200,21 @@ dialog#pe::backdrop { background:rgba(0,0,0,.55); }
 .pe-status { font-size:12.5px; min-height:1em; } .pe-status.good { color:var(--good); } .pe-status.bad { color:var(--bad); }
 #pe-token { width:260px; }
 @media (max-width: 760px) {
-  .pe-row { grid-template-columns:1fr 1fr; padding:8px 0; border-bottom:1px solid var(--grid); }
-  .pe-row .pe-title, .pe-row .pe-key { grid-column:1 / -1; }
-  .pe-grid4 { grid-template-columns:1fr 1fr; }
+  .pe-row { grid-template-columns:1fr 1fr; padding:10px 0 14px; }
+  .pe-row .pe-title, .pe-row .pe-key, .pe-row .pe-pace { grid-column:1 / -1; }
+  .pe-row .pe-del { order:9; justify-self:end; }
+  .pe-grid4 { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   .pe-days { grid-template-columns:repeat(4, minmax(0, 1fr)); }
   #pe-token { width:100%; }
   .pe-paces { width:100%; table-layout:fixed; } .pe-paces input { width:100%; } .pe-paces th, .pe-paces td { font-size:11.5px; }
-  .pe-gym { grid-template-columns:1fr 1fr 30px; }
+  .pe-gym { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) 30px; }
   #pe-body { padding:6px 12px 24px; } .pe-top { padding:12px; }
 }
 #pe { overflow-x:hidden; }
+@media (max-width: 400px) { #pe .pe-grid4 { grid-template-columns:minmax(0, 1fr); } #pe .pe-grid4 .span2 { grid-column:auto; } }
 #pe label > input, #pe label > select { width:100%; box-sizing:border-box; }
+#pe label.pe-chk > input { width:auto; margin:0; }
+.pe-race .pe-chk { align-self:end; padding-bottom:7px; }
 footer { margin-top:40px; color:var(--muted); font-size:12px; text-align:center; }
 @media (max-width: 900px) { .g-hero { grid-template-columns:1fr 1fr; } .g-hero > :first-child { grid-column:1/-1; } .g4 { grid-template-columns:1fr 1fr; } .g3 { grid-template-columns:1fr 1fr; } }
 @media (max-width: 620px) {
@@ -191,8 +229,8 @@ footer { margin-top:40px; color:var(--muted); font-size:12px; text-align:center;
 <div class="wrap">
   <header class="top">
     <svg class="mtn" viewBox="0 0 1200 90" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 90 L0 62 L90 34 L170 58 L260 18 L340 50 L420 30 L520 64 L610 22 L700 52 L790 12 L880 48 L960 30 L1060 60 L1140 36 L1200 50 L1200 90Z" fill="var(--accent)" opacity=".25"/>
-      <path d="M0 90 L0 74 L120 52 L230 72 L330 44 L450 76 L560 50 L680 78 L800 46 L910 72 L1030 54 L1200 70 L1200 90Z" fill="var(--accent)" opacity=".5"/>
+      <path d="M0 90 L0 62 L90 34 L170 58 L260 18 L340 50 L420 30 L520 64 L610 22 L700 52 L790 12 L880 48 L960 30 L1060 60 L1140 36 L1200 50 L1200 90Z" class="m1"/>
+      <path d="M0 90 L0 74 L120 52 L230 72 L330 44 L450 76 L560 50 L680 78 L800 46 L910 72 L1030 54 L1200 70 L1200 90Z" class="m2"/>
     </svg>
     <div style="position:relative;z-index:1">
       <h1 id="title"></h1>
@@ -336,7 +374,8 @@ function delta(v, ref, {goodUp = true, fmt = x => fN(x, 1), unit = '', pct = fal
   if (Math.abs(d) < 1e-9) return '<span class="delta flat">● level</span>';
   const better = goodUp ? d > 0 : d < 0;
   const txt = pct && ref ? `${fN(Math.abs(d / ref * 100), 0)}%` : fmt(Math.abs(d)) + unit;
-  return `<span class="delta ${better ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${txt}${words ? ' ' + (better ? words[0] : words[1]) : ''}</span>`;
+  if (parseFloat(txt.replace(/,/g, '')) === 0) return '<span class="delta flat">● level</span>';   // rounds to zero: no change worth showing
+  return `<span class="delta ${better ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${txt} ${words ? (better ? words[0] : words[1]) : d > 0 ? 'more' : 'less'}</span>`;
 }
 const isSpeed = a => /\d+\s*[x×*]\s*\d+|interval|tempo|track|rep|sprint|fartlek|stride/i.test(a.n) || (a.laps >= 8 && a.km <= 6);
 const peakKmh = a => a.mx && a.mx * 3.6 <= 32 ? a.mx * 3.6 : null;
@@ -457,7 +496,8 @@ function lines(box, o) {
   o.series.forEach(s => {
     const pts = s.points;
     if (s.kind === 'dots') {
-      pts.forEach(p => E('circle', {cx: sx(p.x), cy: sy(p.y), r: s.r || 4, fill: s.color, stroke: surf, 'stroke-width': 2, opacity: s.opacity || 0.9}, svg));
+      const g = E('g', {opacity: s.opacity || 0.9}, svg);
+      pts.forEach(p => E('circle', {cx: sx(p.x), cy: sy(p.y), r: s.r || 4, fill: s.color, stroke: surf, 'stroke-width': 2}, g));
     } else if (pts.length) {
       let d = '';
       pts.forEach((p, i) => { const X = sx(p.x).toFixed(1), Y = sy(p.y).toFixed(1);
@@ -505,44 +545,120 @@ function renderHeader() {
   upd.innerHTML = `Data updated ${agoText(D.lastPull)}${refresh}`;
   const t = CFG.title || 'My Training';
   document.getElementById('title').innerHTML = document.documentElement.dataset.theme === 'race' ? esc(t).replace(/(\S+)$/, '<span>$1</span>') : esc(t);
-  const race = CFG.race || {};
-  document.getElementById('subtitle').textContent = [race.date ? `${race.name} · ${fD(P(race.date))}` : null, CFG.goal].filter(Boolean).join('  •  ');
+  const races = upcomingRaces();
+  document.getElementById('subtitle').textContent = races.length
+    ? races.map(r => `${r.name} · ${fD(P(r.date))}`).join('  →  ')
+    : (CFG.goal || '');
 }
 
 // ---------- hero ----------
-function renderHero() {
-  const race = {...(CFG.race || {}), ...(PLAN && PLAN.goals.half.date ? {date: PLAN.goals.half.date} : {})}, raceMs = race.date ? P(race.date) : null;
-  const daysTo = raceMs != null ? Math.round((raceMs - TODAY) / DAY) : null;
-  const r28 = runs.filter(a => within(a, 28));
-  const longest28 = maxBy(r28, a => a.dist);
+// "This week", then a card for each of the next two races, each built for its kind of race:
+// a short track race gets the speed card, a timed race (like a 6-hour run) the time-on-feet card,
+// and a road race the long-run and predicted-finish card. Fewer than two races coming up?
+// The general speed and endurance cards fill the gaps.
+const raceKind = r => r.kind === 'timed' ? 'timed' : (r.km || 0) <= 3 ? 'speed' : 'road';
+function countdown(r) {
+  const ms = P(r.date), d = Math.round((ms - TODAY) / DAY);
+  const wk = Math.floor(d / 7);
+  return `<div class="count"><div class="hero-num">${d}</div><div class="sub">${d === 1 ? 'day' : 'days'} to go<br>${d < 7 ? 'race week' : `${wk} ${wk === 1 ? 'week' : 'weeks'} of training left`}</div></div>`;
+}
+const raceHead = r => `<div class="lab">${esc(r.name)} · ${fD(P(r.date), {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'})}</div>`;
+const raceNote = r => r.note ? `<p class="fine">${quoted(r.note)}</p>` : '';
+// The longest planned session of a kind in the 8 weeks before a race: the plan's own target.
+function plannedPeak(r, f) {
+  if (!PLAN) return null;
+  const ms = P(r.date);
+  return maxBy(PLAN.sessions.filter(s => s.type === 'long' && P(s.d) < ms && P(s.d) >= ms - 56 * DAY), f);
+}
+
+function speedCard(r) {
+  const k90 = runs.filter(a => within(a, 90) && a.f1k), kPrev = runs.filter(a => within(a, 90, 90) && a.f1k);
+  const best90 = minBy(k90, a => a.f1k), bestPrev = minBy(kPrev, a => a.f1k), bestAll = minBy(runs, a => a.f1k);
+  const km = r ? r.km : 0.8;
+  const est = best90 ? best90.f1k * Math.pow(km, 1.06) : null;
+  const peak90 = maxBy(runs.filter(a => within(a, 90)), peakKmh);
+  const speed28 = runs.filter(a => within(a, 28) && isSpeed(a)).length;
+  const dist = r ? esc(r.name) : '800 m';
+  return `<div class="card">
+    ${r ? raceHead(r) + countdown(r) : '<div class="lab">Speed · last 90 days</div>'}
+    <div class="big" style="margin-top:${r ? 12 : 8}px">${best90 ? fDur(best90.f1k) : '–'}<small>fastest 1 km, last 90 days</small></div>
+    <div>${best90 && bestPrev ? delta(best90.f1k, bestPrev.f1k, {goodUp: false, fmt: v => fN(v, 0), unit: 's', words: ['faster', 'slower']}) + ' <span class="sub">vs the 90 days before</span>' : '<span class="sub">No fast 1 km recorded recently</span>'}</div>
+    <dl class="kv">
+      ${r && r.goal ? `<dt>Goal</dt><dd>${esc(r.goal)}${r.stretch ? ` <span class="sub">(stretch ${esc(r.stretch)})</span>` : ''}</dd>` : ''}
+      <dt>Rough ${dist} from your fastest 1 km</dt><dd>${est ? fDur(est) : '–'}</dd>
+      <dt>All-time fastest 1 km</dt><dd>${bestAll ? fDur(bestAll.f1k) : '–'}</dd>
+      <dt>Peak speed</dt><dd>${peak90 ? fN(peakKmh(peak90), 1) + ' km/h' : '–'}</dd>
+      <dt>Speed sessions, last 4 weeks</dt><dd>${speed28}</dd>
+    </dl>
+    ${raceNote(r || {})}
+    <p class="fine">The ${dist} figure is worked out from your fastest 1 km, so treat it as a guide. Timed track reps are the real test.</p>
+  </div>`;
+}
+
+function timedCard(r) {
+  const r28 = runs.filter(a => within(a, 28)), longest = maxBy(r28, a => a.sec);
+  const peak = plannedPeak(r, s => s.min || 0);
+  const target = peak && peak.min ? peak.min * 60 : r.hours * 3600 * 0.55;
+  const lp = longest ? Math.min(100, longest.sec / target * 100) : 0;
+  const need = r.goal_km ? r.hours * 3600 / (r.goal_km / UK) : null;
+  const laps = (km) => r.lap_m ? ` <span class="sub">(${Math.ceil(km * 1000 / r.lap_m)} laps)</span>` : '';
   const wk4 = sum(r28, a => a.dist) / 4;
-  const target = (race.long_run_target_km || 18) / UK, raceDist = (race.distance_km || 21.0975) / UK;
-  // predicted finish (Riegel) from best recent 5K / 10K / long effort in last 180 days
-  const r180 = runs.filter(a => within(a, 180));
+  return `<div class="card">
+    ${raceHead(r)}${countdown(r)}
+    <div class="lead">Longest time on your feet, last 4 weeks: <b>${longest ? fHM(longest.sec) : '0m'}</b> of the ${fHM(target)} ${peak ? 'the plan builds to' : 'target'}</div>
+    <div class="meter" role="img" aria-label="${fN(lp, 0)}% of the target"><i style="width:${lp}%"></i></div>
+    <dl class="kv">
+      ${r.goal_km ? `<dt>Goal</dt><dd>${fN(r.goal_km / UK, r.goal_km % 1 ? 1 : 0)} ${U}${laps(r.goal_km)}</dd>` : ''}
+      ${r.fallback_km ? `<dt>Fallback</dt><dd>${fN(r.fallback_km / UK, 1)} ${U}${laps(r.fallback_km)}</dd>` : ''}
+      ${need ? `<dt>Average pace that needs, stops included</dt><dd>${fPace(need)} /${U}</dd>` : ''}
+      <dt>Avg weekly running, last 4 weeks</dt><dd>${fN(wk4, 1)} ${U}</dd>
+    </dl>
+    ${raceNote(r)}
+  </div>`;
+}
+
+function roadCard(r) {
+  const r28 = runs.filter(a => within(a, 28)), longest28 = maxBy(r28, a => a.dist);
+  const wk4 = sum(r28, a => a.dist) / 4;
+  const peak = plannedPeak(r, s => s.km);
+  const target = (peak ? peak.km : r.km * 0.8) / UK, raceDist = r.km / UK;
   const cands = [];
-  r180.forEach(a => {
-    if (a.f5k) cands.push({t: a.f5k * Math.pow(21.0975 / 5, 1.06), src: `${fDur(a.f5k)} 5K on ${fDs(a.ms)}`});
-    if (a.f10k) cands.push({t: a.f10k * Math.pow(21.0975 / 10, 1.06), src: `${fDur(a.f10k)} 10K on ${fDs(a.ms)}`});
-    if (a.km >= 5 && a.sec) cands.push({t: a.sec * Math.pow(21.0975 / a.km, 1.06), src: `${fN(a.dist, 1)} ${U} run on ${fDs(a.ms)}`});
+  runs.filter(a => within(a, 180)).forEach(a => {
+    if (a.f5k) cands.push({t: a.f5k * Math.pow(r.km / 5, 1.06), src: `${fDur(a.f5k)} 5K on ${fDs(a.ms)}`});
+    if (a.f10k) cands.push({t: a.f10k * Math.pow(r.km / 10, 1.06), src: `${fDur(a.f10k)} 10K on ${fDs(a.ms)}`});
+    if (a.km >= 5 && a.sec) cands.push({t: a.sec * Math.pow(r.km / a.km, 1.06), src: `${fN(a.dist, 1)} ${U} run on ${fDs(a.ms)}`});
   });
   const pred = minBy(cands, c => c.t);
   const lp = longest28 ? Math.min(100, longest28.dist / target * 100) : 0;
-  const raceCard = raceMs == null ? '' : `
-    <div class="card">
-      <div class="lab">${esc(race.name || 'Race')} · ${fD(raceMs)}</div>
-      <div class="count"><div class="hero-num">${daysTo >= 0 ? daysTo : Math.abs(daysTo)}</div><div class="sub">${daysTo >= 0 ? `days to go<br>${Math.floor(daysTo / 7)} weeks of training left` : 'days since race day'}</div></div>
-      <div style="margin-top:12px;font-size:12.5px;color:var(--ink2)">Longest run, last 4 weeks: <b style="color:var(--ink)">${longest28 ? fN(longest28.dist, 1) : 0} ${U}</b> of the ${fN(target, 0)} ${U} target</div>
-      <div class="meter"><i style="width:${lp}%"></i></div>
-      <dl class="kv">
-        ${PLAN && PLAN.goals.half.goal ? `<dt>Goal</dt><dd>${esc(PLAN.goals.half.goal.replace(/:00$/, ''))}${PLAN.goals.half.a_goal ? ` <span class="sub" style="font-weight:400">(A-goal ${esc(PLAN.goals.half.a_goal.replace(/:00$/, ''))})</span>` : ''}</dd>` : ''}
-        <dt>Avg weekly running, last 4 weeks</dt><dd>${fN(wk4, 1)} ${U}</dd>
-        <dt>Predicted finish</dt><dd>${pred ? fDur(pred.t) : '–'}</dd>
-        <dt>At pace</dt><dd>${pred ? fPace(pred.t / raceDist) + ' /' + U : '–'}</dd>
-      </dl>
-      ${PLAN && PLAN.goals.half.note ? `<div class="sub" style="margin-top:8px;font-size:11.5px;color:var(--ink2)">${esc(PLAN.goals.half.note)}</div>` : ''}
-      <div class="sub" style="margin-top:8px;font-size:11.5px">${pred ? `Predicted with the Riegel formula from your ${esc(pred.src)}. It's an estimate and assumes you've built up enough distance.` : 'Run 5 km or more to get a predicted finish time.'}</div>
-    </div>`;
+  return `<div class="card">
+    ${raceHead(r)}${countdown(r)}
+    <div class="lead">Longest run, last 4 weeks: <b>${longest28 ? fN(longest28.dist, 1) : 0} ${U}</b> of the ${fN(target, 0)} ${U} ${peak ? 'the plan builds to' : 'target'}</div>
+    <div class="meter" role="img" aria-label="${fN(lp, 0)}% of the target"><i style="width:${lp}%"></i></div>
+    <dl class="kv">
+      ${r.goal ? `<dt>Goal</dt><dd>${esc(r.goal)}${r.stretch ? ` <span class="sub">(stretch ${esc(r.stretch)})</span>` : ''}</dd>` : ''}
+      <dt>Avg weekly running, last 4 weeks</dt><dd>${fN(wk4, 1)} ${U}</dd>
+      <dt>Predicted finish</dt><dd>${pred ? fDur(pred.t) : '–'}</dd>
+      <dt>At pace</dt><dd>${pred ? fPace(pred.t / raceDist) + ' /' + U : '–'}</dd>
+    </dl>
+    ${raceNote(r)}
+    <p class="fine">${pred ? `Predicted with the Riegel formula from your ${esc(pred.src)}. It's an estimate and assumes you've built up enough distance.` : 'Run 5 km or more to get a predicted finish time.'}</p>
+  </div>`;
+}
 
+function enduranceCard() {
+  const r28 = runs.filter(a => within(a, 28)), longest = maxBy(r28, a => a.dist), longAll = maxBy(runs, a => a.dist);
+  return `<div class="card">
+    <div class="lab">Endurance · last 4 weeks</div>
+    <div class="big" style="margin-top:8px">${longest ? fN(longest.dist, 1) : '–'}<small>${U}, longest run</small></div>
+    <dl class="kv">
+      <dt>Longest time on your feet</dt><dd>${longest ? fHM(maxBy(r28, a => a.sec).sec) : '–'}</dd>
+      <dt>Avg weekly running</dt><dd>${fN(sum(r28, a => a.dist) / 4, 1)} ${U}</dd>
+      <dt>All-time longest run</dt><dd>${longAll ? fN(longAll.dist, 1) + ' ' + U : '–'}</dd>
+    </dl>
+  </div>`;
+}
+
+function renderHero() {
   // Weekly distance hero
   const weeks = Array.from({length: 12}, (_, i) => THIS_WEEK - (11 - i) * 7 * DAY);
   const wkDist = weeks.map(w => sum(runs.filter(a => a.wk === w), a => a.dist));
@@ -567,27 +683,11 @@ function renderHero() {
       </dl>
     </div>`;
 
-  // 800m speed card
-  const k90 = runs.filter(a => within(a, 90) && a.f1k), kPrev = runs.filter(a => within(a, 90, 90) && a.f1k);
-  const best90 = minBy(k90, a => a.f1k), bestPrev = minBy(kPrev, a => a.f1k), bestAll = minBy(runs, a => a.f1k);
-  const est800 = best90 ? best90.f1k * Math.pow(0.8, 1.06) : null;
-  const peak90 = maxBy(runs.filter(a => within(a, 90)), peakKmh);
-  const speed28 = runs.filter(a => within(a, 28) && isSpeed(a)).length;
-  const spCard = `
-    <div class="card">
-      <div class="lab">${esc(CFG.goal || 'Speed')} · last 90 days</div>
-      <div class="big" style="margin-top:8px">${best90 ? fDur(best90.f1k) : '–'}<small>fastest 1 km</small></div>
-      <div>${best90 && bestPrev ? delta(best90.f1k, bestPrev.f1k, {goodUp: false, fmt: v => fN(v, 0), unit: 's', words: ['faster', 'slower']}) + ' <span class="sub">vs the 90 days before</span>' : '<span class="sub">no fast 1 km recorded recently</span>'}</div>
-      <dl class="kv">
-        ${PLAN && PLAN.goals['800'].goal ? `<dt>800m goal · ${fDs(P(PLAN.goals['800'].date))}</dt><dd>${esc(PLAN.goals['800'].goal)}${PLAN.goals['800'].stretch ? ` <span class="sub" style="font-weight:400">(stretch ${esc(PLAN.goals['800'].stretch)})</span>` : ''}</dd>` : ''}
-        <dt>Rough 800m equivalent</dt><dd>${est800 ? fDur(est800) : '–'}</dd>
-        <dt>All-time fastest 1 km</dt><dd>${bestAll ? fDur(bestAll.f1k) : '–'}</dd>
-        <dt>Peak speed</dt><dd>${peak90 ? fN(peakKmh(peak90), 1) + ' km/h' : '–'}</dd>
-        <dt>Speed sessions, last 4 weeks</dt><dd>${speed28}</dd>
-      </dl>
-      <div class="sub" style="margin-top:8px;font-size:11.5px">The 800m figure is worked out from your fastest 1 km, so treat it as a guide. Timed track reps are the real test.</div>
-    </div>`;
-  document.getElementById('hero').innerHTML = wkCard + raceCard + spCard;
+  const shown = upcomingRaces().slice(0, 2), kinds = shown.map(raceKind);
+  const cards = [wkCard, ...shown.map(r => ({timed: timedCard, speed: speedCard, road: roadCard})[raceKind(r)](r))];
+  if (cards.length < 3 && !kinds.includes('speed')) cards.push(speedCard(null));
+  if (cards.length < 3) cards.push(enduranceCard());
+  document.getElementById('hero').innerHTML = cards.join('');
 
   // Growth strip: last 90 days vs previous 90
   const A = runs.filter(a => within(a, 90)), B = runs.filter(a => within(a, 90, 90));
@@ -761,16 +861,62 @@ function renderRecent() {
 }
 
 // ---------- plan vs actual ----------
-let PLAN = D.plan || null;
+// Plan format v2: races is a list (any number, any kind); paces has one range per session
+// type, which a phase (block) or a single session can override; sessions may have a planned
+// duration (min). normalizePlan() also upgrades v1 plans (goals.half / goals.800, p200/p155
+// paces with a checkpoint) so old copies and old imports still show correctly.
+function normalizePlan(p) {
+  if (!p) return null;
+  p = JSON.parse(JSON.stringify(p));
+  p.sessions = p.sessions || []; p.phases = p.phases || []; p.gym = p.gym || []; p.notes = p.notes || [];
+  if (!Array.isArray(p.cadence_target) || p.cadence_target.length !== 2) p.cadence_target = [165, 170];
+  if (!Array.isArray(p.races)) {
+    const g = p.goals || {}, races = [];
+    if (g.half && g.half.date) races.push({name: 'Half marathon', kind: 'distance', km: 21.0975, date: g.half.date, goal: (g.half.goal || '').replace(/:00$/, ''), note: g.half.note || ''});
+    if (g['800'] && g['800'].date) races.push({name: '800 m', kind: 'distance', km: 0.8, date: g['800'].date, goal: g['800'].goal || '', stretch: g['800'].stretch || ''});
+    p.races = races;
+  }
+  const old = p.paces || {};
+  if (Object.values(old).some(v => v && v.p200)) {
+    // v1: the faster ("p155") paces applied once the checkpoint was passed. Bake each session's target in.
+    const passed = p.checkpoint_passed === true, ph1 = p.phases.find(x => x.n === 1);
+    const fastFrom = p.fast_from || (ph1 ? iso(P(ph1.from) + 35 * DAY) : null);
+    const pick = v => v && (passed ? v.p155 : v.p200);
+    p.sessions.forEach(s => {
+      const key = s.type === 'easy2' ? 'easy2' : s.type, v = old[key];
+      if (v && !s.pace) s.pace = passed && fastFrom && s.d >= fastFrom ? v.p155 : v.p200;
+    });
+    p.paces = {easy: pick(old.easy), long: pick(old.long), tempo: pick(old.tempo)};
+    if (old.easy2) p.phases.filter(x => x.n !== 1).forEach(x => { x.paces = {...(x.paces || {}), easy: pick(old.easy2)}; });
+  }
+  p.paces = p.paces || {};
+  p.sessions.forEach(s => { if (s.type === 'easy2') s.type = 'easy'; });
+  delete p.goals; delete p.checkpoint_passed; delete p.fast_from;
+  p.version = 2;
+  return p;
+}
+let PLAN = normalizePlan(D.plan || null);
 let PLAN_ORIG = JSON.stringify(PLAN);
-const TYPE_LABEL = {easy: 'Easy', easy2: 'Easy', long: 'Long', tempo: 'Tempo', intervals: 'Speed', race: 'Race'};
+const TYPE_LABEL = {easy: 'Easy', long: 'Long', steady: 'Steady', tempo: 'Tempo', intervals: 'Speed', race: 'Race'};
+const RUN_TYPES = ['easy', 'long', 'steady'];   // continuous runs, where the whole run's pace can be checked
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dowOf = ms => DOW[(new Date(ms).getUTCDay() + 6) % 7];
+const phaseAt = (plan, ms) => (plan.phases || []).find(p => ms >= P(p.from) && ms <= P(p.to)) || null;
+// A Monday-to-Sunday week belongs to the block its Sunday is in (or, past a block's last day, the block its Monday is in),
+// so a week that starts a new block is named after the new block. Every week label and count uses this one rule.
+const weekPhase = (plan, w) => phaseAt(plan, w + 6 * DAY) || phaseAt(plan, w);
+const weekNo = (ph, w) => (ph.first_week ?? 1) + Math.round((w - weekOf(P(ph.from))) / (7 * DAY));
+function lastWeekNo(plan, ph) { let last = null; for (let w = weekOf(P(ph.from)); w <= weekOf(P(ph.to)); w += 7 * DAY) if (weekPhase(plan, w) === ph) last = w; return last == null ? null : weekNo(ph, last); }
 function planTarget(s) {
-  const p = PLAN.paces[s.type]; if (!p) return null;
-  const fast = PLAN.checkpoint_passed === true && (PLAN.fast_from ? s.ms >= P(PLAN.fast_from) : (s.ph === 1 && s.wk >= 6));
-  return fast ? p.p155 : p.p200;
+  const ph = s.phase !== undefined ? s.phase : phaseAt(PLAN, P(s.d));
+  return s.pace || (ph && ph.paces && ph.paces[s.type]) || PLAN.paces[s.type] || null;
 }
+// Escape text, and hang an opening quote mark into the margin.
+const quoted = s => esc(s).replace(/^(["“‘'«]|&quot;|&#39;)/, '<span class="hang">$1</span>');
+const fMin = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + pad(m % 60) : ''}` : `${m} min`;
+const phaseLabel = ph => ph ? (ph.short || `P${ph.n}`) : '';
+// Races still to come, soonest first (a race with status "cancelled" is left out).
+const upcomingRaces = () => (PLAN && PLAN.races || []).filter(r => r.date && P(r.date) >= TODAY && r.status !== 'cancelled').sort((a, b) => P(a.date) - P(b.date));
 function verdict(s) {
   const a = s.match;
   if (!a) {
@@ -778,22 +924,23 @@ function verdict(s) {
     if (s.ms === TODAY) return {k: 'today', t: 'Today', i: '●'};
     return s.optional ? {k: 'skip', t: 'Skipped · optional', i: '–'} : {k: 'miss', t: 'Missed', i: '✕'};
   }
-  const tgt = planTarget(s), notes = [];
+  const tgt = RUN_TYPES.includes(s.type) ? planTarget(s) : null, notes = [];
   let k = 'done', t = 'Done', i = '✓';
   if (tgt && a.pace) {
     if (a.pace < tgt[0] - 5) { k = 'fast'; t = 'Too fast'; i = '⚠'; }
     else if (a.pace <= tgt[1] + 10) t = 'On pace';
     else notes.push('slower than target');
   }
-  if (s.type !== 'intervals' && a.dist < s.km / UK * 0.85) notes.push(`short by ${fN(s.km / UK - a.dist, 1)} ${U}`);
+  if (s.min) { if (a.sec < s.min * 60 * 0.85) notes.push(`short by ${fMin(Math.round(s.min - a.sec / 60))}`); }
+  else if (RUN_TYPES.includes(s.type) && a.dist < s.km / UK * 0.85) notes.push(`short by ${fN(s.km / UK - a.dist, 1)} ${U}`);
   if (s.moved) notes.push(`done on ${dowOf(a.ms)}`);
   return {k, t, i, notes};
 }
 function matchPlan() {
   const S = PLAN.sessions.map(s => {
-    const ms = P(s.d), ph = PLAN.phases.find(p => ms >= P(p.from) && ms <= P(p.to));
-    const wk = ph ? (ph.first_week ?? 1) + Math.round((weekOf(ms) - weekOf(P(ph.from))) / (7 * DAY)) : s.wk;
-    return {...s, ms, wkMs: weekOf(ms), ph: ph ? ph.n : s.ph, wk, match: null};
+    const ms = P(s.d), ph = phaseAt(PLAN, ms);
+    const wk = ph ? (ph.first_week ?? 1) + Math.round((weekOf(ms) - weekOf(P(ph.from))) / (7 * DAY)) : null;
+    return {...s, ms, wkMs: weekOf(ms), phase: ph, ph: ph ? ph.n : null, wk, match: null};
   });
   const start = P(PLAN.start), end = Math.max(...S.map(s => s.ms));
   const pr = runs.filter(a => a.ms >= start && a.ms <= end + DAY).sort((a, b) => b.dist - a.dist);
@@ -810,8 +957,9 @@ function matchPlan() {
   return {S, extras, start, end};
 }
 const pill = v => `<span class="pill ${v.k}">${v.i} ${v.t}</span>`;
-const tgtTxt = s => { const t = planTarget(s); return t ? `${fPace(t[0])}–${fPace(t[1])} /km` : ''; };
+const tgtTxt = s => { if (s.type === 'intervals' || s.type === 'race') return ''; const t = planTarget(s); return t ? `${fPace(t[0])}–${fPace(t[1])} /km` : ''; };
 const kmTxt = km => fN(km / UK, km % 1 ? 1 : 0);
+const amtTxt = s => s.min ? `${fMin(s.min)} · ≈${kmTxt(s.km)} ${U}` : `≈${kmTxt(s.km)} ${U}`;
 function gymFor(ms) {
   const g = PLAN.gym.find(g => ms >= P(g.from) && ms <= P(g.to));
   return g && g.days[dowOf(ms)] ? g.days[dowOf(ms)] : null;
@@ -824,10 +972,9 @@ function renderPlan() {
   if (!PLAN) { sec.style.display = 'none'; return; }
   sec.style.display = '';
   const {S, extras, start, end} = matchPlan();
-  const phase = PLAN.phases.find(p => TODAY >= P(p.from) && TODAY <= P(p.to));
-  const curWkS = S.filter(s => s.wkMs === THIS_WEEK);
-  const wkNo = curWkS.length ? curWkS[0].wk : null;
-  const phaseWeeks = phase ? Math.max(...S.filter(s => s.ph === phase.n).map(s => s.wk)) : null;
+  const phase = weekPhase(PLAN, THIS_WEEK);
+  const wkNo = phase ? weekNo(phase, THIS_WEEK) : null;
+  const phaseWeeks = phase ? lastWeekNo(PLAN, phase) : null;
   document.getElementById('plan-sub').textContent = `${PLAN.name}, ${fD(start)} to ${fD(end)}. This compares runs only: your watch doesn't record gym sessions, so they appear as reminders.`;
 
   // tiles
@@ -842,19 +989,20 @@ function renderPlan() {
     tile(phase ? esc(phase.name) : 'Plan', wkNo != null ? `Week ${wkNo}<small>of ${phaseWeeks}</small>` : (TODAY < start ? 'Not started' : 'Finished'), `${fDs(THIS_WEEK)} – ${fDs(THIS_WEEK + 6 * DAY)}`) +
     tile('Runs completed', `${done.length}<small>of ${counted.length}</small>`, `<div class="meter"><i style="width:${pct}%"></i></div>${fN(pct, 0)}% of the runs due so far`) +
     tile('Distance since plan start', `${fN(actKm, 1)}<small>of ≈${fN(planKm, 0)} ${U}</small>`, delta(actKm, planKm, {pct: true}) + ' <span class="sub">vs plan</span>') +
-    tile('Next session', next ? `${TYPE_LABEL[next.type]}<small>≈${kmTxt(next.km)} ${U}</small>` : '–',
+    tile('Next session', next ? `${TYPE_LABEL[next.type]}<small>${amtTxt(next)}</small>` : '–',
       next ? `${dowOf(next.ms)} ${fDs(next.ms)} (${daysTo(next.ms)}) · ${esc(next.title)}${tgtTxt(next) ? ' · ' + tgtTxt(next) : ''}` : 'Plan complete');
 
   // week view
   const wk0 = THIS_WEEK + planWeekOffset * 7 * DAY;
   const wkS = S.filter(s => s.wkMs === wk0);
-  const label = wkS.length ? `Phase ${wkS[0].ph} · Week ${wkS[0].wk}` : 'Outside the plan';
+  const wph = weekPhase(PLAN, wk0);
+  const label = wph ? `${wph.name} · Week ${weekNo(wph, wk0)}` : 'Outside the plan';
   document.getElementById('pw-title').textContent = `${planWeekOffset === 0 ? 'This week' : label} · ${fDs(wk0)}–${fDs(wk0 + 6 * DAY)}`;
   let rows = '';
   for (let i = 0; i < 7; i++) {
     const ms = wk0 + i * DAY, ses = S.filter(s => s.ms === ms), gym = gymFor(ms);
     const ex = extras.filter(a => a.ms === ms);
-    let what = ses.map(s => `<div><span class="chip">${TYPE_LABEL[s.type]}</span>${esc(s.title)} <span class="tgt">· ≈${kmTxt(s.km)} ${U}${tgtTxt(s) ? ' · ' + tgtTxt(s) : ''}${s.optional ? ' · optional' : ''}</span></div>` +
+    let what = ses.map(s => `<div><span class="chip">${TYPE_LABEL[s.type] || esc(s.type)}</span>${esc(s.title)} <span class="tgt">· ${amtTxt(s)}${tgtTxt(s) ? ' · ' + tgtTxt(s) : ''}${s.optional ? ' · optional' : ''}</span></div>` +
       (s.match ? `<div class="act">Ran ${fN(s.match.dist, 2)} ${U} in ${fDur(s.match.sec)} · ${fPace(s.match.pace)} /${U}${s.match.cad ? ` · ${fN(s.match.cad, 0)} spm` : ''}${s.v.notes.length ? ' · ' + s.v.notes.join(', ') : ''}</div>` : '')).join('');
     what += ex.map(a => `<div class="act"><span class="chip">Extra</span>${esc(a.n)} · ${fN(a.dist, 2)} ${U} · ${fPace(a.pace)} /${U}</div>`).join('');
     if (gym) what += `<div class="gym">Gym (not tracked): ${esc(gym)}</div>`;
@@ -865,15 +1013,12 @@ function renderPlan() {
   document.getElementById('plan-week').innerHTML = rows;
 
   // key sessions
-  const cp = S.find(s => s.key === 'Checkpoint tempo');
   document.getElementById('plan-keys').innerHTML = S.filter(s => s.key).map(s => {
     const a = s.match;
     const res = a ? `${fN(a.dist, 2)} ${U} · ${fDur(a.sec)} · ${fPace(a.pace)} /${U}` : s.ms >= TODAY ? daysTo(s.ms) : '';
     return `<div class="keyrow"><div><b>${esc(s.key)}</b><div class="sub">${dowOf(s.ms)} ${fD(s.ms)} · ${esc(s.title)}</div>${res ? `<div class="sub" style="color:var(--ink2)">${res}</div>` : ''}</div><div>${pill(s.v)}</div></div>`;
-  }).join('') + (cp ? `<div class="note" style="margin-top:10px">${PLAN.checkpoint_passed == null
-      ? `After the checkpoint tempo on ${dowOf(cp.ms)} ${fDs(cp.ms)}, open Edit plan and record whether you passed.`
-      : PLAN.checkpoint_passed ? `Checkpoint passed: 1:55 paces${PLAN.fast_from ? ` from ${fDs(P(PLAN.fast_from))}` : ''}.` : 'Checkpoint not passed: 2:00 stays the goal.'}</div>` : '')
-    + ((PLAN.notes || []).length ? `<div class="notes">${PLAN.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}</div>` : '');
+  }).join('')
+    + ((PLAN.notes || []).length ? `<div class="notes">${PLAN.notes.map(n => `<div class="note">${quoted(n)}</div>`).join('')}</div>` : '');
 
   // weekly planned vs actual
   const weeks = []; for (let w = weekOf(start); w <= weekOf(end); w += 7 * DAY) weeks.push(w);
@@ -881,30 +1026,25 @@ function renderPlan() {
   const actual = weeks.map(w => w > THIS_WEEK ? null : sum(runs.filter(a => a.wk === w && a.ms >= start), a => a.dist));
   planBars(document.getElementById('c-plan'), {
     weeks, planned, actual, highlight: weeks.indexOf(THIS_WEEK),
-    label: i => { const s = S.find(s => s.wkMs === weeks[i]); return s ? (s.ph === 1 ? 'W' : 'P2 W') + s.wk : fDs(weeks[i]); },
+    // A week is labelled by the block its Sunday falls in (so a week that starts a new block is named after it).
+    label: i => { const ph = weekPhase(PLAN, weeks[i]); return ph ? `${phaseLabel(ph)}·${weekNo(ph, weeks[i])}` : fDs(weeks[i]); },
     tip: i => {
-      const ws = S.filter(s => s.wkMs === weeks[i]); const lr = ws.find(s => s.type === 'long' || s.type === 'race');
+      const ws = S.filter(s => s.wkMs === weeks[i]); const lr = maxBy(ws.filter(s => s.type === 'long' || s.type === 'race'), s => s.km);
       const longest = maxBy(runs.filter(a => a.wk === weeks[i] && a.ms >= start), a => a.dist);
-      return `<b>${ws.length ? `Phase ${ws[0].ph} · Week ${ws[0].wk}` : 'Week'}</b><div class="muted">${fDs(weeks[i])} – ${fDs(weeks[i] + 6 * DAY)}</div>` +
+      const ph = weekPhase(PLAN, weeks[i]);
+      return `<b>${ph ? `${esc(ph.name)} · Week ${weekNo(ph, weeks[i])}` : 'Week'}</b><div class="muted">${fDs(weeks[i])} – ${fDs(weeks[i] + 6 * DAY)}</div>` +
         row('Planned', '≈' + fN(planned[i], 1) + ' ' + U, css('--muted')) + (actual[i] != null ? row('Actual', fN(actual[i], 1) + ' ' + U, css('--s1')) : '') +
-        row('Runs done', `${ws.filter(s => s.match).length} of ${ws.length}`) + (lr ? row(lr.type === 'race' ? 'Race' : 'Planned long run', fN(lr.km / UK, 1) + ' ' + U) : '') +
+        row('Runs done', `${ws.filter(s => s.match).length} of ${ws.length}`) + (lr ? row(lr.type === 'race' ? 'Race' : 'Planned long run', lr.min ? fMin(lr.min) + ' · ≈' + fN(lr.km / UK, 1) + ' ' + U : fN(lr.km / UK, 1) + ' ' + U) : '') +
         (longest && weeks[i] <= THIS_WEEK ? row('Your longest run', fN(longest.dist, 1) + ' ' + U) : '');
     }});
   legend('l-plan', [{name: 'Planned', color: css('--muted')}, {name: 'Actual', color: css('--s1')}]);
 
   // easy & long pace vs target band
   const c1 = css('--s1'), c2 = css('--s2');
-  const ez = S.filter(s => s.match && ['easy', 'easy2', 'long'].includes(s.type));
+  const ez = S.filter(s => s.match && RUN_TYPES.includes(s.type));
   const pts = long => ez.filter(s => long === (s.type === 'long')).map(s => ({x: s.ms, y: s.match.pace, s}));
-  const bands = [];
-  PLAN.phases.forEach(p => {
-    const k = p.n === 1 ? 'easy' : 'easy2';
-    if (p.n === 1 && PLAN.checkpoint_passed === true) {
-      const w6 = PLAN.fast_from ? P(PLAN.fast_from) : P(p.from) + 35 * DAY;
-      bands.push({x0: P(p.from), x1: w6, y0: PLAN.paces.easy.p200[0], y1: PLAN.paces.easy.p200[1]});
-      bands.push({x0: w6, x1: P(p.to), y0: PLAN.paces.easy.p155[0], y1: PLAN.paces.easy.p155[1]});
-    } else bands.push({x0: P(p.from), x1: P(p.to), y0: PLAN.paces[k].p200[0], y1: PLAN.paces[k].p200[1]});
-  });
+  // One band per block: that block's easy range (its own, or the plan's).
+  const bands = PLAN.phases.map(p => { const r = (p.paces && p.paces.easy) || PLAN.paces.easy; return r ? {x0: P(p.from), x1: P(p.to) + DAY, y0: r[0], y1: r[1]} : null; }).filter(Boolean);
   const xEnd = Math.min(end, Math.max(TODAY + 21 * DAY, start + 42 * DAY));
   const onP = ez.filter(s => s.v.t === 'On pace').length, fastN = ez.filter(s => s.v.k === 'fast').length;
   document.getElementById('plan-pace-sub').textContent = `The shaded band is the plan's easy-run range. Higher on the chart = faster. ${ez.length ? `So far: ${onP} of ${ez.length} on target, ${fastN} too fast.` : 'No easy runs matched yet.'}`;
@@ -912,8 +1052,8 @@ function renderPlan() {
     xDomain: [start - DAY, xEnd], invert: true, ticks: paceTicks, yFmt: fPace, bands,
     emptyText: 'Easy and long runs will show here as you do them',
     series: [{kind: 'dots', color: c1, points: pts(false), r: 5}, {kind: 'dots', color: c2, points: pts(true), r: 5}],
-    tip: p => { const s = p.s, a = s.match; return `<b>${TYPE_LABEL[s.type]} run · ${fD(a.ms)}</b>${row('Pace', fPace(a.pace) + ' /' + U)}${row('Target', tgtTxt(s))}${row('Distance', fN(a.dist, 2) + ' of ≈' + kmTxt(s.km) + ' ' + U)}<div style="margin-top:4px">${pill(s.v)}</div>`; }});
-  legend('l-plan-pace', [{name: 'Easy runs', color: c1}, {name: 'Long runs', color: c2}, {name: 'Target range', color: css('--accent')}]);
+    tip: p => { const s = p.s, a = s.match; return `<b>${TYPE_LABEL[s.type]} run · ${fD(a.ms)}</b>${row('Pace', fPace(a.pace) + ' /' + U)}${row('Target', tgtTxt(s))}${s.min ? row('Time', fDur(a.sec) + ' of ' + fMin(s.min)) : row('Distance', fN(a.dist, 2) + ' of ≈' + kmTxt(s.km) + ' ' + U)}<div style="margin-top:4px">${pill(s.v)}</div>`; }});
+  legend('l-plan-pace', [{name: 'Easy and steady runs', color: c1}, {name: 'Long runs', color: c2}, {name: 'Easy range', color: css('--accent')}]);
 
   // cadence vs target band
   const ct = PLAN.cadence_target;
@@ -955,7 +1095,8 @@ function planBars(box, o) {
 // ---------- plan editor ----------
 // Edits the training plan in the page and saves plan.json to GitHub with the
 // owner's fine-grained token (kept only in this browser's storage).
-const PE_TYPES = [['easy', 'Easy (Phase 1)'], ['easy2', 'Easy (Phase 2)'], ['long', 'Long run'], ['tempo', 'Tempo'], ['intervals', 'Speed / intervals'], ['race', 'Race']];
+const PE_TYPES = [['easy', 'Easy run'], ['long', 'Long run'], ['steady', 'Steady run'], ['tempo', 'Tempo'], ['intervals', 'Speed / intervals'], ['race', 'Race']];
+const PE_PACES = [['easy', 'Easy run'], ['long', 'Long run'], ['steady', 'Steady run'], ['tempo', 'Tempo']];
 const PE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const PE_TOKEN_KEY = 'gh-plan-token';
 let draft = null;
@@ -965,14 +1106,19 @@ const rngTxt = a => Array.isArray(a) ? `${fPace(a[0])}–${fPace(a[1])}` : '';
 const parseRng = s => { const p = String(s).split(/\s*[–-]\s*/).map(mss); return p.length === 2 && p.every(v => v != null) ? p.sort((a, b) => a - b) : null; };
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(P(s));
 const att = v => esc(v == null ? '' : v);
+// A bad entry gets a red border AND a sentence saying what's wrong, in the status line at the top.
+function setRngMsg(el, msg) {
+  el.classList.toggle('bad', !!msg); el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  if (msg) peStatus(`${el.getAttribute('aria-label') || el.closest('label')?.firstChild?.textContent?.trim() || 'Pace'}: ${msg}.`, 'bad');
+  else if (/6:15–6:45\.$/.test(document.getElementById('pe-status').textContent)) peStatus('');
+}
 function readToken() { try { return localStorage.getItem(PE_TOKEN_KEY) || ''; } catch (e) { return ''; } }
 function writeToken(t) { try { t ? localStorage.setItem(PE_TOKEN_KEY, t) : localStorage.removeItem(PE_TOKEN_KEY); } catch (e) {} }
 
 function blankPlan() {
-  return {name: 'Training plan', start: iso(TODAY), checkpoint_passed: null, fast_from: null,
-    goals: {half: {date: iso(TODAY + 60 * DAY), goal: '', note: ''}, '800': {date: iso(TODAY + 120 * DAY), goal: '', stretch: ''}},
-    paces: {easy: {p200: [390, 420], p155: [375, 405]}, long: {p200: [375, 405], p155: [360, 390]}, tempo: {p200: [335, 345], p155: [320, 330]}, easy2: {p200: [360, 390], p155: [360, 390]}},
-    cadence_target: [165, 170], phases: [{n: 1, name: 'Phase 1', from: iso(TODAY), to: iso(TODAY + 60 * DAY), first_week: 1}],
+  return {version: 2, name: 'Training plan', start: iso(TODAY), races: [],
+    paces: {easy: [390, 420], long: [375, 405], steady: [345, 360], tempo: [320, 335]},
+    cadence_target: [165, 170], phases: [{n: 1, name: 'Block 1', from: iso(TODAY), to: iso(TODAY + 55 * DAY), first_week: 1}],
     gym: [], notes: [], sessions: []};
 }
 function iso(ms) { return new Date(ms).toISOString().slice(0, 10); }
@@ -985,7 +1131,7 @@ function setPath(obj, path, val, optional) {
 }
 
 function openEditor() {
-  draft = JSON.parse(JSON.stringify(PLAN || blankPlan()));
+  draft = normalizePlan(PLAN || blankPlan());
   draft.sessions.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   draft.notes = draft.notes || []; draft.gym = draft.gym || [];
   renderEditor();
@@ -996,92 +1142,121 @@ function openEditor() {
 function closeEditor() { clearTimeout(impTimer); const d = peEl(); if (d.close) d.close(); else d.removeAttribute('open'); }
 
 function renderEditor() {
-  const g = draft.goals, h = g.half || {}, e = g['800'] || {};
   const sel = (k, v) => `<select data-k="${k}">${PE_TYPES.map(([t, n]) => `<option value="${t}"${t === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
   // sessions grouped by week
   const idx = draft.sessions.map((s, i) => i);
   const byWeek = new Map();
   idx.forEach(i => { const s = draft.sessions[i]; const w = isDate(s.d) ? weekOf(P(s.d)) : 0; if (!byWeek.has(w)) byWeek.set(w, []); byWeek.get(w).push(i); });
   const weeksHtml = [...byWeek.entries()].sort((a, b) => a[0] - b[0]).map(([w, list]) => {
-    const ph = w ? phaseInfo(w + 3 * DAY) : null;
-    return `<div class="pe-week"><div class="pe-wkhead"><b>${w ? `Week of ${fD(w)}` : 'No date'}</b>${ph ? ` <span class="muted">· Phase ${ph.ph}, week ${ph.wk}</span>` : ''}
+    const ph = w ? phaseInfo(w) : null;
+    return `<div class="pe-week"><div class="pe-wkhead"><b>${w ? `Week of ${fD(w)}` : 'No date'}</b>${ph ? ` <span class="muted">· ${esc(ph.name)}, week ${ph.wk}</span>` : ''}
       <button type="button" class="pe-link" data-add="${w}">+ Add session</button></div>
       ${list.map(i => { const s = draft.sessions[i]; return `<div class="pe-row">
         <input type="date" data-k="sessions.${i}.d" value="${att(s.d)}" aria-label="Date">
         ${sel(`sessions.${i}.type`, s.type)}
         <input class="pe-title" data-k="sessions.${i}.title" value="${att(s.title)}" placeholder="What to run" aria-label="Session">
-        <span class="pe-km"><input type="number" step="0.1" min="0" data-k="sessions.${i}.km" data-num value="${att(s.km)}" aria-label="Distance"> km</span>
+        <span class="pe-km"><input type="number" step="0.1" min="0" data-k="sessions.${i}.km" data-num value="${att(s.km)}" aria-label="Distance in km"> km</span>
+        <span class="pe-km"><input type="number" step="5" min="0" data-k="sessions.${i}.min" data-num data-opt value="${att(s.min)}" placeholder="–" aria-label="Planned time in minutes (optional)"> min</span>
+        <button type="button" class="pe-del" data-del="${i}" aria-label="Delete session">✕</button>
+        <input class="pe-pace" data-k="sessions.${i}.pace" data-rng data-opt value="${att(rngTxt(s.pace))}" placeholder="Own pace range (optional)" aria-label="Pace range for this session only (optional)">
         <label class="pe-chk"><input type="checkbox" data-k="sessions.${i}.optional" data-opt${s.optional ? ' checked' : ''}> optional</label>
-        <input class="pe-key" data-k="sessions.${i}.key" data-opt value="${att(s.key)}" placeholder="Milestone name (optional)" aria-label="Milestone">
-        <button type="button" class="pe-del" data-del="${i}" aria-label="Delete session">✕</button></div>`; }).join('')}</div>`;
+        <input class="pe-key" data-k="sessions.${i}.key" data-opt value="${att(s.key)}" placeholder="Milestone name (optional)" aria-label="Milestone"></div>`; }).join('')}</div>`;
   }).join('');
-  const paceRow = (k, label) => { const p = draft.paces[k] || {}; return `<tr><td>${label}</td>
-    <td><input data-k="paces.${k}.p200" data-rng value="${att(rngTxt(p.p200))}" placeholder="6:30–7:00"></td>
-    <td><input data-k="paces.${k}.p155" data-rng value="${att(rngTxt(p.p155))}" placeholder="6:15–6:45"></td></tr>`; };
+  const paceRow = ([k, label]) => `<tr><td>${label}</td><td><input data-k="paces.${k}" data-rng data-opt value="${att(rngTxt(draft.paces[k]))}" placeholder="6:15–6:45" aria-label="${label} pace range"></td></tr>`;
+  const raceHtml = draft.races.map((r, i) => {
+    const timed = r.kind === 'timed';
+    return `<div class="pe-gym pe-race">
+      <div class="pe-grid4" style="grid-column:1 / -1;margin-top:0">
+        <label>Race name<input data-k="races.${i}.name" value="${att(r.name)}" placeholder="e.g. 800 m"></label>
+        <label>Date<input type="date" data-k="races.${i}.date" value="${att(r.date)}"></label>
+        <label>Kind<select data-k="races.${i}.kind" data-rerender>
+          <option value="distance"${timed ? '' : ' selected'}>Set distance</option>
+          <option value="timed"${timed ? ' selected' : ''}>Set time (e.g. 6 hours)</option></select></label>
+        ${timed
+          ? `<label>Hours<input type="number" step="0.5" min="0" data-k="races.${i}.hours" data-num value="${att(r.hours)}"></label>
+             <label>Goal distance, km<input type="number" step="0.1" min="0" data-k="races.${i}.goal_km" data-num data-opt value="${att(r.goal_km)}"></label>
+             <label>Fallback distance, km<input type="number" step="0.1" min="0" data-k="races.${i}.fallback_km" data-num data-opt value="${att(r.fallback_km)}"></label>
+             <label>Lap length, m<input type="number" step="1" min="0" data-k="races.${i}.lap_m" data-num data-opt value="${att(r.lap_m)}" placeholder="optional"></label>`
+          : `<label>Distance, km<input type="number" step="0.001" min="0" data-k="races.${i}.km" data-num value="${att(r.km)}"></label>
+             <label>Goal time<input data-k="races.${i}.goal" data-opt value="${att(r.goal)}" placeholder="2:15"></label>
+             <label>Stretch goal<input data-k="races.${i}.stretch" data-opt value="${att(r.stretch)}" placeholder="optional"></label>`}
+        <label class="pe-chk"><input type="checkbox" data-k="races.${i}.status" data-opt data-cancel${r.status === 'cancelled' ? ' checked' : ''}> cancelled</label>
+        <label class="span2" style="grid-column:1 / -1">Note<input data-k="races.${i}.note" data-opt value="${att(r.note)}" placeholder="optional"></label>
+      </div>
+      <button type="button" class="pe-del" data-delrace="${i}" aria-label="Delete race ${att(r.name)}" style="position:absolute;top:6px;right:6px">✕</button></div>`;
+  }).join('');
   const gymHtml = draft.gym.map((b, i) => `<div class="pe-gym">
       <label>From <input type="date" data-k="gym.${i}.from" value="${att(b.from)}"></label>
       <label>To <input type="date" data-k="gym.${i}.to" value="${att(b.to)}"></label>
       <button type="button" class="pe-del" data-delgym="${i}" aria-label="Delete gym block">✕</button>
       <div class="pe-days">${PE_DAYS.map(d => `<label>${d}<input data-k="gym.${i}.days.${d}" data-opt value="${att((b.days || {})[d])}" placeholder="—"></label>`).join('')}</div></div>`).join('');
-  const phasesHtml = draft.phases.map((p, i) => `<div class="pe-grid4">
-      <label>Phase ${p.n} name<input data-k="phases.${i}.name" value="${att(p.name)}"></label>
+  const phasesHtml = draft.phases.map((p, i) => `<div class="pe-gym pe-race">
+      <div class="pe-grid4" style="grid-column:1 / -1;margin-top:0">
+      <label class="span2">Block name<input data-k="phases.${i}.name" value="${att(p.name)}"></label>
+      <label>Short label (charts)<input data-k="phases.${i}.short" data-opt value="${att(p.short)}" placeholder="${att('P' + p.n)}" maxlength="4"></label>
+      <label>First week number<input type="number" min="0" data-k="phases.${i}.first_week" data-num value="${att(p.first_week ?? 1)}"></label>
       <label>From<input type="date" data-k="phases.${i}.from" value="${att(p.from)}"></label>
       <label>To<input type="date" data-k="phases.${i}.to" value="${att(p.to)}"></label>
-      <label>First week number<input type="number" min="0" data-k="phases.${i}.first_week" data-num value="${att(p.first_week ?? 1)}"></label></div>`).join('');
+      ${PE_PACES.map(([k, n]) => `<label>${n} pace, this block only<input data-k="phases.${i}.paces.${k}" data-rng data-opt value="${att(rngTxt((p.paces || {})[k]))}" placeholder="plan's pace"></label>`).join('')}
+      </div><button type="button" class="pe-del" data-delphase="${i}" aria-label="Delete block ${att(p.name)}" style="position:absolute;top:6px;right:6px">✕</button></div>`).join('');
 
   document.getElementById('pe-body').innerHTML = `
-    <section><h3>Goals</h3>
+    <section><h3>Races</h3><div class="sub">The header and the cards at the top show the next two races that aren't cancelled.</div>
+      ${raceHtml || '<div class="muted">No races yet.</div>'}
+      <button type="button" class="pe-btn" data-addrace>+ Add a race</button></section>
+    <section><h3>Paces and cadence</h3><div class="sub">Pace ranges in min:sec per km, slowest last. A block or a single session can have its own.</div>
+      <table class="pe-paces"><tbody>${PE_PACES.map(paceRow).join('')}</tbody></table>
       <div class="pe-grid4">
-        <label>Half marathon date<input type="date" data-k="goals.half.date" value="${att(h.date)}"></label>
-        <label>Half marathon goal<input data-k="goals.half.goal" value="${att(h.goal)}" placeholder="1:55:00"></label>
-        <label class="span2">Goal note<input data-k="goals.half.note" data-opt value="${att(h.note)}" placeholder="e.g. 1:50–1:52 reviewed after the 16 km"></label>
-        <label>800m race date<input type="date" data-k="goals.800.date" value="${att(e.date)}"></label>
-        <label>800m goal<input data-k="goals.800.goal" value="${att(e.goal)}" placeholder="2:15"></label>
-        <label>800m stretch goal<input data-k="goals.800.stretch" data-opt value="${att(e.stretch)}" placeholder="2:10"></label>
-      </div></section>
-    <section><h3>Checkpoint and paces</h3>
-      <div class="pe-grid4">
-        <label>Checkpoint<select data-k="checkpoint_passed" data-tri>
-          <option value=""${draft.checkpoint_passed == null ? ' selected' : ''}>Not run yet</option>
-          <option value="true"${draft.checkpoint_passed === true ? ' selected' : ''}>Passed</option>
-          <option value="false"${draft.checkpoint_passed === false ? ' selected' : ''}>Not passed</option></select></label>
-        <label>Faster paces start on<input type="date" data-k="fast_from" data-opt value="${att(draft.fast_from)}"></label>
         <label>Cadence target, low<input type="number" data-k="cadence_target.0" data-num value="${att(draft.cadence_target[0])}"></label>
         <label>Cadence target, high<input type="number" data-k="cadence_target.1" data-num value="${att(draft.cadence_target[1])}"></label>
-      </div>
-      <table class="pe-paces"><thead><tr><th>Pace range (min:sec per km)</th><th>Before checkpoint</th><th>After passing it</th></tr></thead><tbody>
-        ${paceRow('easy', 'Easy run (Phase 1)')}${paceRow('long', 'Long run')}${paceRow('tempo', 'Tempo')}${paceRow('easy2', 'Easy run (Phase 2)')}</tbody></table></section>
+      </div></section>
     <section><h3>Coach notes</h3><div class="sub">One note per line. Shown under Key sessions.</div>
       <textarea data-k="notes" data-lines rows="4">${esc(draft.notes.join('\n'))}</textarea></section>
-    <section><h3>Sessions</h3><div class="sub">Change a date to move a session; it regroups when you leave the box. Distances are in km.</div>
+    <section><h3>Sessions</h3><div class="sub">Change a date to move a session; it regroups when you leave the box. Distances are in km. For a session planned by time, put the minutes in too: it's then checked by time, and the km is an estimate.</div>
       ${weeksHtml || '<div class="muted">No sessions yet.</div>'}
       <button type="button" class="pe-btn" data-add="new">+ Add a session on a new date</button></section>
     <section><h3>Gym days</h3><div class="sub">Shown as reminders in the week view. Leave a day empty for no gym.</div>
       ${gymHtml}<button type="button" class="pe-btn" data-addgym>+ Add gym block</button></section>
-    <section><h3>Phases and plan</h3>
+    <section><h3>Blocks and plan</h3>
       <div class="pe-grid4"><label class="span2">Plan name<input data-k="name" value="${att(draft.name)}"></label>
         <label>Plan start date<input type="date" data-k="start" value="${att(draft.start)}"></label></div>
-      ${phasesHtml}</section>`;
+      ${phasesHtml}<button type="button" class="pe-btn" data-addphase>+ Add a block</button></section>`;
   const tok = document.getElementById('pe-token'); if (tok && !tok.value) tok.value = readToken();
 }
 
-function phaseInfo(ms) {
-  const p = (draft || PLAN).phases.find(p => isDate(p.from) && ms >= P(p.from) && ms <= P(p.to) + DAY);
-  return p ? {ph: p.n, wk: (p.first_week ?? 1) + Math.round((weekOf(ms) - weekOf(P(p.from))) / (7 * DAY))} : null;
+function phaseInfo(w) {
+  const plan = draft || PLAN, ok = {phases: plan.phases.filter(p => isDate(p.from) && isDate(p.to))};
+  const p = weekPhase(ok, w);
+  return p ? {name: p.name, wk: weekNo(p, w)} : null;
 }
 
 function peStatus(msg, kind) { const s = document.getElementById('pe-status'); s.textContent = msg; s.className = 'pe-status ' + (kind || ''); }
 
 function validatePlan(p) {
-  for (const [k, v] of [['plan start', p.start], ['half marathon date', p.goals.half.date], ['800m race date', p.goals['800'].date]]) if (!isDate(v)) return `Check the ${k}.`;
-  for (const ph of p.phases) if (!isDate(ph.from) || !isDate(ph.to) || ph.from > ph.to) return `Check the dates of Phase ${ph.n}.`;
+  const okRng = r => r == null || (Array.isArray(r) && r.length === 2 && r[0] > 0 && r[1] >= r[0]);
+  if (!isDate(p.start)) return 'Check the plan start date.';
+  for (const r of p.races) {
+    const nm = String(r.name || '').trim();
+    if (!nm) return 'Every race needs a name.';
+    if (!isDate(r.date)) return `Check the date of the ${nm}.`;
+    if (r.kind === 'timed' ? !(r.hours > 0) : !(r.km > 0)) return `The ${nm} needs ${r.kind === 'timed' ? 'its length in hours' : 'its distance'}.`;
+  }
+  for (const ph of p.phases) {
+    if (!String(ph.name || '').trim()) return 'Every block needs a name.';
+    if (!isDate(ph.from) || !isDate(ph.to) || ph.from > ph.to) return `Check the dates of ${ph.name}.`;
+    for (const [k, n] of PE_PACES) if (!okRng((ph.paces || {})[k])) return `Check the ${n.toLowerCase()} pace for ${ph.name} (use the form 6:15–6:45).`;
+  }
+  const ov = p.phases.slice().sort((a, b) => a.from < b.from ? -1 : 1).find((ph, i, arr) => i && ph.from <= arr[i - 1].to);
+  if (ov) return `${ov.name} starts before the block before it ends. Blocks can't overlap.`;
   for (const b of p.gym) if (!isDate(b.from) || !isDate(b.to)) return 'A gym block is missing a date.';
-  for (const k of ['easy', 'long', 'tempo', 'easy2']) for (const c of ['p200', 'p155']) if (!Array.isArray(p.paces[k][c])) return `Check the ${k} pace range (use the form 6:15–6:45).`;
+  for (const [k, n] of PE_PACES) if (!okRng(p.paces[k])) return `Check the ${n.toLowerCase()} pace range (use the form 6:15–6:45).`;
   if (!(p.cadence_target[0] > 0 && p.cadence_target[1] >= p.cadence_target[0])) return 'Check the cadence target.';
   for (const s of p.sessions) {
     if (!isDate(s.d)) return 'A session is missing its date.';
     if (!String(s.title || '').trim()) return `The session on ${s.d} needs a description.`;
     if (!(s.km >= 0)) return `The session on ${s.d} needs a distance.`;
+    if (s.min != null && !(s.min > 0)) return `Check the planned time of the session on ${s.d}.`;
+    if (!okRng(s.pace)) return `Check the pace range of the session on ${s.d}.`;
   }
   return null;
 }
@@ -1092,12 +1267,14 @@ function utf8b64(b) { const bin = atob(b.replace(/\s/g, '')); return new TextDec
 function applyDraft() {
   draft.sessions.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   draft.notes = draft.notes.filter(n => n.trim());
-  PLAN = JSON.parse(JSON.stringify(draft)); D.plan = PLAN;
+  PLAN = normalizePlan(draft); D.plan = PLAN;
   renderAll();
 }
 
 async function savePlan(where) {
-  const err = validatePlan(draft); if (err) { peStatus(err, 'bad'); return; }
+  const badEl = peEl().querySelector('[aria-invalid="true"]');
+  if (badEl) { peStatus(`Not saved: ${badEl.getAttribute('aria-label') || 'a box marked in red'} isn't valid yet. Use the form 6:15–6:45, or empty it.`, 'bad'); badEl.focus(); return; }
+  const err = validatePlan(draft); if (err) { peStatus(`Not saved: ${err}`, 'bad'); return; }
   applyDraft();
   const json = JSON.stringify(PLAN, null, 2) + '\n';
   if (where === 'download') {
@@ -1175,13 +1352,13 @@ async function pickPlan(file) {
   impFile = {text, name: file.name};
   if (!CFG.import_local_public_key) { importPlan('nvidia'); return; }
   let last = 'nvidia'; try { last = localStorage.getItem(IMP_ENGINE_KEY) || 'nvidia'; } catch (e) {}
-  const opt = (eng, title, sub) => `<button type="button" class="${eng === last ? 'pe-primary' : 'pe-secondary'}" data-imp="go-${eng}" style="text-align:left;border-radius:12px">
-      <b>${title}</b><br><span style="font-size:12px;opacity:.85">${sub}</span></button>`;
+  const opt = (eng, title, sub, btn) => `<div class="${eng === last ? 'last' : ''}"><b>${title}</b><p>${sub}</p>
+      <button type="button" class="${eng === last ? 'pe-primary' : 'pe-secondary'}" data-imp="go-${eng}">${btn}</button></div>`;
   impBox(`<h3>Who should double-check ${esc(file.name)}?</h3>
     <div class="muted">Code reads the plan either way; an AI then reads each week on its own to catch mistakes.</div>
-    <div class="imp-actions">
-      ${opt('nvidia', 'NVIDIA (cloud)', 'About 10 minutes. Works anytime.')}
-      ${opt('local', 'My laptop (local qwen3)', 'About an hour. Private. On the laptop this opens the plan worker (your browser asks first); it closes when done.')}
+    <div class="pe-choice">
+      ${opt('nvidia', 'NVIDIA (cloud)', 'About 10 minutes. Works anytime.', 'Use NVIDIA')}
+      ${opt('local', 'My laptop (local qwen3)', 'About an hour. Private. On the laptop this opens the plan worker (your browser asks first); it closes when done.', 'Use my laptop')}
     </div>
     <div class="imp-actions"><button type="button" class="pe-link" style="margin-left:0" data-imp="discard">Cancel</button></div>`);
 }
@@ -1269,12 +1446,16 @@ function impShow(res) {
   const label = {error: "Couldn't read", attn: 'Check this', warn: 'Note', minor: 'Minor'};
   const big = res.flags.filter(([k]) => k === 'attn' || k === 'error'), small = res.flags.filter(([k]) => !(k === 'attn' || k === 'error'));
   const fl = ([k, t]) => `<li><span class="flag-${k}">${label[k] || k}:</span> ${esc(t)}</li>`;
-  const ses = s => `${fD(P(s.d), {weekday: 'short', day: 'numeric', month: 'short'})} · ${esc(s.title)} · ${s.km} km`;
+  const ses = s => `${fD(P(s.d), {weekday: 'short', day: 'numeric', month: 'short'})} · ${esc(s.title)} · ${s.min ? fMin(s.min) + ' · ≈' : ''}${s.km} km`;
   const c = res.changes, n = res.counts;
+  // Old results have no week counts; treat those as fully checked only if the AI ran and nothing was flagged.
+  const aiFull = !!res.ai_used && (res.ai_weeks_total == null || res.ai_weeks_checked === res.ai_weeks_total);
   const list = (title, items, f) => items.length ? `<details><summary>${title} (${items.length})</summary><ul>${items.map(x => `<li>${f(x)}</li>`).join('')}</ul></details>` : '';
   impBox(`<h3>Your plan is read: ${res.plan.sessions.length} sessions</h3>
-    <div class="muted">${n.added} added · ${n.removed} removed · ${n.changed} changed · ${n.settings} settings changed · checked by ${res.ai_used ? esc(res.model) : 'code only (no AI)'}</div>
-    ${big.length ? `<ul>${big.map(fl).join('')}</ul>` : '<div style="color:var(--good);margin:8px 0">No problems found. Both readers agree and every check passed.</div>'}
+    <div class="muted">${n.added} added · ${n.removed} removed · ${n.changed} changed · ${n.settings} settings changed · checked by ${res.ai_used ? esc(res.model) + (res.ai_weeks_total != null ? ` (${res.ai_weeks_checked} of ${res.ai_weeks_total} weeks)` : '') : 'code only (no AI)'}</div>
+    ${big.length ? `<ul>${big.map(fl).join('')}</ul>` : aiFull
+      ? '<div style="color:var(--good);margin:8px 0">✓ No problems found. Both readers agree and every check passed.</div>'
+      : `<div class="flag-attn" style="margin:8px 0">⚠ Read by code only: the AI reader ${res.ai_used ? 'only checked some weeks' : "didn't check this plan"}. Read it over before you save.</div>`}
     ${small.length ? `<details><summary>Notes (${small.length})</summary><ul>${small.map(fl).join('')}</ul></details>` : ''}
     ${list('Sessions added', c.added, ses)}${list('Sessions removed', c.removed, ses)}
     ${list('Sessions changed', c.changed, x => `${ses(x.new)} <span class="muted">(was: ${esc(x.old.title)} · ${x.old.km} km)</span>`)}
@@ -1297,7 +1478,7 @@ function wireImport() {
     if (b.dataset.imp === 'go-nvidia' || b.dataset.imp === 'go-local') { clearTimeout(impTimer); importPlan(b.dataset.imp.slice(3)); }
     if (b.dataset.imp === 'discard') { clearTimeout(impTimer); impSetPending(null); impResult = null; impFile = null; impBox(''); peStatus(''); }
     if (b.dataset.imp === 'load' && impResult) {
-      draft = JSON.parse(JSON.stringify(impResult.plan));
+      draft = normalizePlan(impResult.plan);
       draft.sessions.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
       draft.notes = draft.notes || []; draft.gym = draft.gym || [];
       impSetPending(null); impResult = null; impBox('');
@@ -1318,15 +1499,30 @@ function wireEditor() {
     if ('num' in t.dataset) v = v === '' ? null : +v;
     if ('tri' in t.dataset) v = v === '' ? null : v === 'true';
     if ('lines' in t.dataset) v = v.split('\n');
-    if ('rng' in t.dataset) { const r = parseRng(v); t.classList.toggle('bad', !r); if (!r) return; v = r; }
+    if ('cancel' in t.dataset) v = t.checked ? 'cancelled' : '';
+    if ('rng' in t.dataset) {
+      if ('opt' in t.dataset && !v.trim()) { setRngMsg(t, null); setPath(draft, k, null, true); return; }
+      const r = parseRng(v); setRngMsg(t, r ? null : 'Use the form 6:15–6:45'); if (!r) return; v = r;
+    }
     setPath(draft, k, v, 'opt' in t.dataset);
   });
-  d.addEventListener('change', ev => { if (ev.target.type === 'date' && /^sessions\./.test(ev.target.dataset.k || '')) { draft.sessions.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0); renderEditor(); } });
+  d.addEventListener('change', ev => {
+    const t = ev.target;
+    if ((t.type === 'date' && /^sessions\./.test(t.dataset.k || '')) || 'rerender' in t.dataset) { draft.sessions.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0); renderEditor(); }
+  });
   d.addEventListener('click', ev => {
     const t = ev.target.closest('button'); if (!t) return;
     if (t.dataset.del != null) { draft.sessions.splice(+t.dataset.del, 1); renderEditor(); }
     else if (t.dataset.delgym != null) { draft.gym.splice(+t.dataset.delgym, 1); renderEditor(); }
     else if ('addgym' in t.dataset) { draft.gym.push({from: iso(TODAY), to: iso(TODAY + 27 * DAY), days: {}}); renderEditor(); }
+    else if (t.dataset.delrace != null) { draft.races.splice(+t.dataset.delrace, 1); renderEditor(); }
+    else if ('addrace' in t.dataset) { draft.races.push({name: '', kind: 'distance', km: null, date: iso(TODAY + 56 * DAY)}); renderEditor(); }
+    else if (t.dataset.delphase != null) { draft.phases.splice(+t.dataset.delphase, 1); renderEditor(); }
+    else if ('addphase' in t.dataset) {
+      const last = draft.phases.reduce((m, p) => isDate(p.to) && p.to > m ? p.to : m, iso(TODAY - DAY));
+      draft.phases.push({n: Math.max(0, ...draft.phases.map(p => p.n || 0)) + 1, name: `Block ${draft.phases.length + 1}`, from: iso(P(last) + DAY), to: iso(P(last) + 28 * DAY), first_week: 1});
+      renderEditor();
+    }
     else if (t.dataset.add != null) {
       const w = t.dataset.add === 'new' ? null : +t.dataset.add;
       const inWeek = w ? draft.sessions.filter(s => isDate(s.d) && weekOf(P(s.d)) === w).map(s => P(s.d)) : [];
@@ -1347,6 +1543,7 @@ function renderAll() { renderHeader(); renderHero(); renderPlan(); renderWeeks()
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   document.querySelectorAll('.themes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
   try { localStorage.setItem('garmin-theme', t); } catch (e) {}
 }
 let saved = null; try { saved = localStorage.getItem('garmin-theme'); } catch (e) {}
