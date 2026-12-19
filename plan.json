@@ -20,7 +20,7 @@
       "goal_km": 50,
       "fallback_km": 42.195,
       "lap_m": 400,
-      "note": "400 m track at JLN Stadium, New Delhi. Run-walk from lap 1: 25 min running, 5 min brisk walking."
+      "note": "400 m track. Run-walk from lap 1: 25 min running, 5 min brisk walking."
     }
   ],
   "paces": {
@@ -505,8 +505,7 @@
       "d": "2027-01-23",
       "type": "long",
       "title": "Long run",
-      "km": 16,
-      "key": "Longest run of the 800 m block"
+      "km": 16
     },
     {
       "d": "2027-01-25",
@@ -735,8 +734,7 @@
       "pace": [
         420,
         440
-      ],
-      "key": "Race rehearsal"
+      ]
     },
     {
       "d": "2027-03-15",

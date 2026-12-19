@@ -407,8 +407,8 @@ def ollama_up():
 NVIDIA = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
 # Tried in order when the chosen model is down, retired or unknown. Each is probed with one quick request first.
-NVIDIA_FALLBACKS = ["nvidia/llama-3.3-nemotron-super-49b-v1.5", "meta/llama-4-maverick-17b-128e-instruct",
-                    "qwen/qwen3-next-80b-a3b-instruct", "mistralai/mistral-medium-3-instruct"]
+# (Checked against NVIDIA's model list on 19 Dec 2026.)
+NVIDIA_FALLBACKS = ["nvidia/nemotron-3.5-super-vl-120b-a12b", "qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b"]
 
 
 class ModelUnavailable(Exception):

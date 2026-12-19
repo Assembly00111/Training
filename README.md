@@ -86,7 +86,8 @@ Until the importer learns those layouts, change the plan with **✎ Edit plan**.
 If the AI reader fails (a model is down, or a week gets no answer), the result says
 **Read by code only** and lists the weeks nobody double-checked. It only says both
 readers agree when the AI really read every week. If the chosen NVIDIA model is down,
-retired or unknown, the importer tries a few others before giving up.
+retired or unknown, the importer tries the fallbacks listed in `plan_import.py`
+(checked against NVIDIA's model list on 19 Dec 2026) before giving up.
 
 ### Which AI
 
