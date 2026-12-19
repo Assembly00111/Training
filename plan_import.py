@@ -241,12 +241,14 @@ def read_plan(md):
 
     weeks, sessions = [], []
     phase_no = 0
-    for tb in tables(md):
+    consumed = set()
+    for ti, tb in enumerate(tables(md)):
         hdr = tb["header"]
         week_col = next((i for i, h in enumerate(hdr) if re.match(r"^week\b", h, re.I)), None)
         day_cols = [(i, column_day(h), column_hint(h)) for i, h in enumerate(hdr) if column_day(h)]
         if week_col is None or len(day_cols) < 2:
             continue
+        consumed.add(ti)
         heading = heading_at(secs, tb["pos"])
         hm = re.search(r"Phase\s*(\d+)", heading)
         phase_no = int(hm.group(1)) if hm else phase_no + 1
@@ -337,7 +339,7 @@ def read_plan(md):
                 b = clean(b).split(",")[0].rstrip(":").strip()
                 if b and not re.fullmatch(r"race.*", b, re.I):
                     s["key"] = b if len(b) > 12 else f"{b} {TYPE_WORD.get(s['type'], '')}".strip()
-    return {"start": start, "weeks": weeks, "sessions": sessions, "issues": issues}
+    return {"start": start, "weeks": weeks, "sessions": sessions, "issues": issues, "consumed": consumed}
 
 
 TYPE_WORD = {"tempo": "tempo", "long": "long run", "intervals": "session", "easy": "run", "easy2": "run"}
@@ -395,6 +397,472 @@ def parse_range(cell):
     return sorted([a, b])
 
 
+# ---------------------------------------------------------------- block plans (newer layout)
+# Plans written as "## Block N: name, 19 Dec – 5 Jan" sections, with any of:
+#   a Timeline table (Block | Dates | ...), day-by-day tables (Date | Run | Strength),
+#   week tables with weekday columns (Week | Tue speed | Thu specific | Sat long),
+#   and week tables with a "Mid-week" cell that lists several days (Tue 5 km easy, Wed 6 km easy).
+# Everything is read into plan format v2 (races, blocks, per-session paces and minutes).
+WALK_PACE_MIN = 7 + 10 / 60     # run-walk average, used only if the plan doesn't give one
+REC_PACE_MIN = 7.0              # recovery jogs and walks between reps
+REST_RE = r"^(?:rest|off|travel|nothing)\b|^[—–\-]+$"
+STRIDES_RE = r"(?:\s*(?:\+|\bwith\b|\band\b)\s*)?(?:\d+\s*x\s*)?(?:\d+\s*(?:min|m|s)\s*)?\b(?:strides|pickups|accelerations)\b"
+MEASURE_RE = r"\d\s*(?:km|m|min|h|hours?|s)\b|\d\s*x\s*[\d(]"
+OPTIONAL_RE = r"\boptional\b|\bskip if\b|\belse rest\b|\brest instead\b|\bif (?:legs|you|your)\b"
+DATE_FIRST_RE = (rf"^\s*(?:{DAY_RE}\w*\.?\s+)?\d{{1,2}}\s+[A-Z][a-z]{{2}}\b|^\s*{DAY_RE}\b"
+                 rf"|^\s*(?:(?:week\s*)?\d+\s*·\s*)?\d{{1,2}}(?:\s+[A-Z][a-z]{{2}})?\s*[–-]\s*\d{{1,2}}\s+[A-Z][a-z]{{2}}")
+
+
+def norm(text):
+    return clean(text).lower().replace("×", "x").replace("−", "-")
+
+
+def is_block_plan(md):
+    tbs = tables(md)
+    return bool(re.search(r"^#{1,4}\s*Block\s+\d+\b", md, re.M)) or any(date_table_cols(t) for t in tbs) or \
+        any(any(re.search(r"mid-?week", h, re.I) for h in t["header"]) for t in tbs)
+
+
+def date_table_cols(tb):
+    """(run column, strength column or None) for a day-by-day table, else None."""
+    h = [x.lower() for x in tb["header"]]
+    if not h or h[0] not in ("date", "day"):
+        return None
+    run = next((i for i, x in enumerate(h) if i and re.search(r"\brun\b|session", x)), None)
+    if run is None:
+        return None
+    return run, next((i for i, x in enumerate(h) if i and re.search(r"strength|gym", x)), None)
+
+
+def dur_min(t):
+    """'2 h 30 run-walk' -> 150, '1 h easy' -> 60, '45 min easy' -> 45. None unless the text starts with a time."""
+    m = re.match(r"^(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)\b(?:\s*(\d{1,2})\b(?!\s*(?:km|m\b|x)))?", t)
+    if m:
+        return round(float(m.group(1)) * 60 + int(m.group(2) or 0))
+    m = re.match(r"^(\d+)\s*min\b", t)
+    return int(m.group(1)) if m else None
+
+
+def pace_range(t):
+    """'@ 6:15–6:30' -> [375, 390]; '@ 6:00' -> [355, 365]. Only per-km paces (3:00–9:59), never rep times."""
+    m = re.search(r"@\s*([3-9]):([0-5]\d)(?:\s*[–-]\s*([3-9]):([0-5]\d))?(?!\s*(?:s\b|/400|/lap))", t)
+    if not m:
+        return None
+    a = int(m.group(1)) * 60 + int(m.group(2))
+    return sorted([a, int(m.group(3)) * 60 + int(m.group(4))]) if m.group(3) else [a - 5, a + 5]
+
+
+def block_kind(text, hint, tempo_hi):
+    """Type of the run a cell describes; None for rest; 'note' for text that isn't a run at all."""
+    t = norm(text)
+    if not t or re.search(REST_RE, t):
+        return None
+    if re.match(r"race\b(?!\s*(?:pace|rehearsal|fuel|slot|kit|strategy|warm))", t):
+        return "race"
+    core = re.sub(STRIDES_RE, "", t).strip(" +,;")
+    if not re.search(MEASURE_RE, core):
+        return "easy" if core != t and not core else "note"     # strides on their own are an easy run
+    if hint == "long" or re.match(r"long\b", core) or "run-walk" in core:
+        return "long"
+    if re.search(r"\d\s*x\s*[\d(]|\b\d{2,4}\s*m\s*@|time trial", core):
+        return "intervals"
+    if re.search(r"\beasy\b|\bjog\b|\brecovery\b", core):
+        return "easy"
+    p = pace_range(core)
+    if p:
+        whole = not re.search(r"\+|\bwith\b", core)           # one pace for the whole run, or a faster section inside it
+        return "tempo" if not whole or p[0] <= tempo_hi + 5 else "steady"
+    return hint if hint in ("tempo", "intervals") else "easy"
+
+
+def lead_trim(term):
+    """'long run 12 km @ 6:15' -> '12 km @ 6:15' (drop words in front of the first number)."""
+    return re.sub(r"^[a-z][a-z \-]*?(?=\d)", "", term.strip())
+
+
+def interval_km(t):
+    """Reps plus the recoveries between them, plus any warm-up or extras written in the cell."""
+    parts = split_top(t, ",")
+    km = reps = 0
+    for term in split_top(parts[0], "+"):
+        k = term_km(lead_trim(term)) or 0
+        km += k
+        m = re.match(r"^\s*(\d+)\s*x", lead_trim(term))
+        if m:
+            reps += int(m.group(1))
+        elif re.match(r"^\s*\d{2,4}\s*m\b", lead_trim(term)):
+            reps += 1
+    rec = None
+    for part in parts[1:]:
+        sub = split_top(part, "+")
+        m = re.match(r"^(\d+(?:\.\d+)?)\s*(km|m|min|s)\b", sub[0])
+        if m and rec is None:
+            v, u = float(m.group(1)), m.group(2)
+            rec = v if u == "km" else v / 1000 if u == "m" else v / REC_PACE_MIN if u == "min" else v / 60 / REC_PACE_MIN
+            sub = sub[1:]
+        for extra in sub:
+            km += term_km(lead_trim(extra)) or 0
+    return km + max(reps - 1, 0) * (rec or 0)
+
+
+def block_km(text, kind, warm, walk_pace, easy_pace):
+    """(km, minutes or None) for one run. Time-based runs get km from the pace they'll be run at."""
+    t = norm(text).split(";")[0]
+    t = re.sub(r"\(([^()]*)\)", lambda m: m.group(0) if re.search(r"\+|@", m.group(1)) else "", t)
+    mins = dur_min(t)
+    if mins:
+        pace = walk_pace if re.search(r"run-walk|rehearsal|race pace", t) else easy_pace
+        return round(mins / pace, 1), mins
+    core = re.sub(STRIDES_RE, "", t).strip(" +,;")
+    if kind == "easy" and not core:                       # strides only: warm-up jog plus the strides
+        return round((term_km(t.strip()) or 0) + warm, 1), None
+    if kind == "intervals":
+        km = interval_km(t)
+        if not re.match(r"^\s*\d+(?:\.\d+)?\s*km\s*\+", t):  # the cell doesn't list its own warm-up
+            km += warm
+        return (round(km, 1) if km else None), None
+    head = split_top(t, ",")[0]
+    parts = [term_km(lead_trim(p)) for p in split_top(head, "+")]
+    known = [p for p in parts if p is not None]
+    return (round(sum(known), 1) if known else None), None
+
+
+def bold_key(raw):
+    for b in re.findall(r"\*\*([^*]+)\*\*", raw or ""):
+        b = clean(b)
+        if b and not re.match(r"race\b", b, re.I):
+            return re.split(r",|:|;|\s+(?:on|with|at|in)\s+", b)[0].strip()
+    return None
+
+
+def section_span(md, secs, pos):
+    """Start and end of the level-2 section that contains pos."""
+    start, end = 0, len(md)
+    for lv, _, s in secs:
+        if lv <= 2:
+            if s <= pos:
+                start = s
+            elif s > pos:
+                end = s
+                break
+    return start, end
+
+
+def parse_range_dates(text, years):
+    """'19 Dec – 5 Jan' or '6–10 Jan' -> (from, to) dates, else None."""
+    m = re.search(r"(\d{1,2})(?:\s+([A-Z][a-z]{2})[a-z]*)?\s*[–-]\s*(\d{1,2})\s+([A-Z][a-z]{2})", text)
+    if not m or m.group(4).lower() not in MONTHS or (m.group(2) and m.group(2).lower() not in MONTHS):
+        return None
+    a = years.date(MONTHS[(m.group(2) or m.group(4)).lower()], int(m.group(1)))
+    b = years.date(MONTHS[m.group(4).lower()], int(m.group(3)))
+    return (a, b) if a <= b else None
+
+
+def race_from_name(name, section):
+    """A v2 race from a block name like '800 m' or 'Tuffman 6 Hours' and the goal lines of its section."""
+    r = {"name": name}
+    sec = clean(section)
+    h = re.search(r"(\d+(?:\.\d+)?)\s*-?\s*(?:hours?|hrs?|h)\b", name, re.I)
+    if h:
+        r.update(kind="timed", hours=float(h.group(1)) if "." in h.group(1) else int(h.group(1)))
+        g = re.search(r"Goal:?\s*(\d+(?:\.\d+)?)\s*km", sec)
+        if g:
+            r["goal_km"] = float(g.group(1)) if "." in g.group(1) else int(g.group(1))
+        f = re.search(r"fallback([^.\n;]*?)(\d+(?:\.\d+)?)\s*km", sec, re.I)
+        if f:
+            v = float(f.group(2))
+            r["fallback_km"] = 42.195 if "marathon" in f.group(1).lower() and abs(v - 42.2) < 0.06 else v
+        lap = re.search(r"(\d{3})\s*m track", sec)
+        if lap:
+            r["lap_m"] = int(lap.group(1))
+        return r
+    km = 21.0975 if re.search(r"half marathon", name, re.I) else 42.195 if re.search(r"marathon", name, re.I) else None
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(km|k|m)\b", name, re.I)
+    if km is None and m:
+        km = float(m.group(1)) * (0.001 if m.group(2).lower() == "m" else 1)
+    if km is None:
+        return None
+    r.update(kind="distance", km=round(km, 4))
+    g = re.search(r"Goal:?\s*(\d{1,2}:\d{2}(?::\d{2})?)", sec)
+    if g:
+        r["goal"] = g.group(1)
+    s = re.search(r"stretch:?\s*(\d{1,2}:\d{2}(?::\d{2})?)", sec, re.I)
+    if s:
+        r["stretch"] = s.group(1)
+    return r
+
+
+def read_block_plan(md):
+    secs = sections(md)
+    issues = []
+    m = re.search(r"\b([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\b", md[:600])
+    start = date(int(m.group(3)), MONTHS[m.group(1).lower()], int(m.group(2))) if m else date.today()
+    tbs = tables(md)
+    consumed = set()
+
+    # paces: a "Session | Pace" table
+    paces = {}
+    for i, tb in enumerate(tbs):
+        h = [x.lower() for x in tb["header"]]
+        if len(h) >= 2 and h[0].startswith("session") and h[1].startswith("pace"):
+            consumed.add(i)
+            for row in tb["rows"]:
+                name = clean(row[0]).lower()
+                key = "easy" if name.startswith("easy") else "long" if name.startswith("long") else "tempo" if name.startswith("tempo") else None
+                r = parse_range(row[1]) if key and len(row) > 1 else None
+                if r:
+                    paces[key] = r
+    tempo_hi = paces.get("tempo", [0, 330])[1]
+    easy_pace = sum(paces["easy"]) / 120 if "easy" in paces else EASY_PACE_MIN
+    wm = re.search(r"averages? (?:about |around )?(\d{1,2}):(\d{2})\s*/\s*km", md)
+    walk_pace = int(wm.group(1)) + int(wm.group(2)) / 60 if wm else WALK_PACE_MIN
+    gw = re.search(r"Warm-up before every run:[^.\n]*?(\d+)\s*min (?:easy )?jog", md)
+    glob_warm = int(gw.group(1)) / easy_pace if gw else 0.0
+
+    # blocks: the Timeline table, then each "Block N" heading
+    blocks = {}
+    for i, tb in enumerate(tbs):
+        h = [x.lower() for x in tb["header"]]
+        dcol = next((j for j, x in enumerate(h) if x.startswith("date")), None)
+        if h and h[0].startswith("block") and dcol is not None:
+            consumed.add(i)
+            years = YearTracker(start)
+            for row in tb["rows"]:
+                bm = re.match(r"^\s*(\d+)\s*[·:.\-–]?\s*(.*)$", clean(row[0]))
+                rng = parse_range_dates(clean(row[dcol]), years) if dcol < len(row) else None
+                if bm and rng:
+                    blocks[int(bm.group(1))] = {"n": int(bm.group(1)), "label": bm.group(2).strip(), "from": rng[0], "to": rng[1], "src": "timeline"}
+    years = YearTracker(start)
+    for lv, text, pos in secs:
+        bm = re.match(r"^Block\s+(\d+)\s*[:·\-–]?\s*(.*?)(?:,\s*(\d{1,2}\s+[A-Z][a-z]{2}[a-z]*\s*[–-]\s*\d{1,2}\s+[A-Z][a-z]{2}[a-z]*))?\s*$", clean(text))
+        if lv != 2 or not bm:
+            continue
+        n = int(bm.group(1))
+        b = blocks.setdefault(n, {"n": n, "label": bm.group(2).strip(), "src": "heading"})
+        b["heading"], b["title"] = text, bm.group(2).strip()
+        b["span"] = section_span(md, secs, pos)
+        rng = parse_range_dates(bm.group(3), years) if bm.group(3) else None
+        if rng and "from" in b and (rng[0], rng[1]) != (b["from"], b["to"]):
+            issues.append(("attn", f"Block {n}: the Timeline says {b['from']:%d %b}–{b['to']:%d %b}, its heading says "
+                                   f"{rng[0]:%d %b}–{rng[1]:%d %b}. The Timeline dates are used."))
+        elif rng:
+            b["from"], b["to"] = rng
+
+    weeks, sessions, gym_days = [], [], {}
+    years = YearTracker(start)
+
+    def block_of(pos):
+        return next((b for b in blocks.values() if "span" in b and b["span"][0] <= pos < b["span"][1]), None)
+
+    def warm_for(b):
+        sec = md[b["span"][0]:b["span"][1]]
+        m = re.search(r"Before every (?:speed|interval|track)[^:\n]*:\s*(\d+)\s*min jog", sec, re.I)
+        return int(m.group(1)) / easy_pace + 0.5 if m else glob_warm
+
+    def make(b, wk, d, raw, hint, recovery, src, name, alt_day=None):
+        text = clean(raw)
+        kind = block_kind(text, hint, tempo_hi)
+        if kind is None:
+            return None
+        if kind == "note":
+            issues.append(("attn", f"{name}: '{text}' reads like a note, not a run, so no run was added for it. Check this week against the plan."))
+            return None
+        if recovery and kind not in ("race", "long"):
+            kind = "easy"
+        s = {"d": d.isoformat(), "ph": b["n"], "wk": wk, "type": kind, "day": DAYS[d.weekday()], "_bold": [], "_src": src, "_raw": text}
+        t = norm(text)
+        if kind == "race":
+            s["_race_block"] = b["n"]
+            s["title"] = text
+        else:
+            km, mins = block_km(text, kind, warm_for(b), walk_pace, easy_pace)
+            if km is None:
+                issues.append(("warn", f"{name}: couldn't work out the distance of '{text}'. Set to 0 km; fix it in Edit plan."))
+                km = 0
+            s["km"] = km
+            if mins:
+                s["min"] = mins
+            title = re.sub(r"^\d+(?:\.\d+)?\s*km(?: easy)?(?=$|\s*\+)", "Easy run" if kind == "easy" else "Long run", text, flags=re.I) \
+                if kind in ("easy", "long") else text
+            s["title"] = title + (" (recovery week)" if recovery and title in ("Easy run", "Long run") else "")
+            if kind in ("easy", "long", "steady", "tempo"):
+                p = [round(walk_pace * 60) - 10, round(walk_pace * 60) + 10] if re.search(r"run-walk|rehearsal|race pace", t) else pace_range(t)
+                if p:
+                    s["pace"] = p
+        if re.search(OPTIONAL_RE, t):
+            s["optional"] = True
+        key = bold_key(raw)
+        if key and kind != "race":
+            s["key"] = key
+        if alt_day:
+            s["_alt_day"] = alt_day
+        return s
+
+    for ti, tb in enumerate(tbs):
+        b = block_of(tb["pos"])
+        if b is None:
+            continue
+        hdr = tb["header"]
+        cols = date_table_cols(tb)
+        if cols:                                            # day-by-day table
+            consumed.add(ti)
+            run_col, gym_col = cols
+            by_week = {}
+            for r_i, row in enumerate(tb["rows"]):
+                c0 = clean(row[0])
+                dm = re.match(rf"^({DAY_RE})?\w*\.?\s*(\d{{1,2}})\s+([A-Z][a-z]{{2}})", c0)
+                if not dm or dm.group(3).lower() not in MONTHS:
+                    issues.append(("error", f"Block {b['n']}: couldn't read the date '{c0}' (row {r_i + 1}). That row was skipped."))
+                    continue
+                d = years.date(MONTHS[dm.group(3).lower()], int(dm.group(2)))
+                if dm.group(1) and DAYS[d.weekday()] != dm.group(1):
+                    issues.append(("attn", f"Block {b['n']}: the plan says '{c0}', but {d:%d %b %Y} is a {d:%A}. The date is used."))
+                wk = 1 + (monday(d) - monday(b.get("from", d))).days // 7
+                w = by_week.setdefault(monday(d), {"phase": b["n"], "wk": wk, "start": monday(d), "heading": b["heading"],
+                                                   "cells": [], "sessions": [], "total": None, "days": [], "v2": True})
+                w["days"].append((DAYS[d.weekday()], d))
+                text = clean(row[run_col]) if run_col < len(row) else ""
+                w["cells"].append((f"{DAYS[d.weekday()]} {d.day} {d:%b}", text))
+                name = f"Block {b['n']} week {wk} ({c0})"
+                s = make(b, wk, d, row[run_col] if run_col < len(row) else "", None, False, "table", name)
+                if s:
+                    w["sessions"].append(s)
+                if gym_col is not None and gym_col < len(row):
+                    g = clean(row[gym_col])
+                    if g and not re.fullmatch(r"[—–\-]+|none|rest", g, re.I):
+                        gym_days[d] = g
+            for ws, w in sorted(by_week.items()):
+                first, last = w["days"][0][1], w["days"][-1][1]
+                w["label"] = f"{first:%d %b}–{last:%d %b}" if first != last else f"{first:%d %b}"
+                w["name"] = f"Block {b['n']} week {w['wk']} ({w['label']})"
+                w["partial"] = len(w["days"]) < 7
+                weeks.append(w)
+                sessions += w["sessions"]
+            continue
+
+        week_col = next((i for i, h in enumerate(hdr) if re.match(r"^week\b", h, re.I)), None)
+        mid_col = next((i for i, h in enumerate(hdr) if re.search(r"mid-?week", h, re.I)), None)
+        day_cols = [(i, column_day(h), column_hint(h)) for i, h in enumerate(hdr) if column_day(h) and i not in (week_col, mid_col)]
+        if week_col is None or (mid_col is None and len(day_cols) < 2):
+            continue
+        consumed.add(ti)
+        total_col = next((i for i, h in enumerate(hdr) if re.match(r"^(?:total|~?\s*km\b)", h, re.I)), None)
+        sec = md[b["span"][0]:b["span"][1]]
+        layout = []                                          # (day, km easy) from "Weekly layout: Mon Legs A + 5 km easy · ..."
+        for lm in re.finditer(r"Weekly layout:([^\n]+)", sec):
+            for item in re.split(r"\s*·\s*", clean(lm.group(1))):
+                im = re.match(rf"^({DAY_RE})\w*\s+(.*)$", item)
+                km = re.search(r"(\d+(?:\.\d+)?)\s*km easy|easy (\d+(?:\.\d+)?)\s*km", im.group(2)) if im else None
+                if km:
+                    layout.append((im.group(1), float(km.group(1) or km.group(2))))
+        for r_i, row in enumerate(tb["rows"]):
+            label = clean(row[week_col]) if week_col < len(row) else ""
+            lm = re.match(r"^\s*(?:week\s*)?(\d+)\s*·\s*(.*)$", label, re.I)
+            wk = int(lm.group(1)) if lm else r_i + 1
+            rng = parse_range_dates(lm.group(2) if lm else label, years)
+            if not rng:
+                issues.append(("error", f"Block {b['n']}: couldn't read the dates in the week label '{label}' (row {r_i + 1}). That row was skipped."))
+                continue
+            w_from, w_to = rng
+            recovery = "recovery" in label.lower()
+            name = f"Block {b['n']} week {wk} ({label})"
+            ws = monday(w_from)
+            in_week = {DAYS[(w_from + timedelta(days=k)).weekday()]: w_from + timedelta(days=k) for k in range((w_to - w_from).days + 1)}
+            w = {"phase": b["n"], "wk": wk, "label": label, "name": name, "start": ws, "heading": b["heading"], "v2": True,
+                 "cells": [(h, clean(c)) for h, c in zip(hdr, row) if not re.match(r"^(week|total|~?\s*km\b)", h, re.I)],
+                 "sessions": [], "total": None, "days": sorted(((dn, dd) for dn, dd in in_week.items()), key=lambda x: x[1]),
+                 "partial": (w_to - w_from).days < 6}
+            if (w_to - w_from).days > 6:
+                issues.append(("error", f"{name}: the week label covers more than 7 days. That row was skipped."))
+                continue
+            items = []                                       # (day, raw text, column hint)
+            if mid_col is not None and mid_col < len(row):
+                for part in re.split(rf",\s*(?=(?:\*\*)?{DAY_RE}\w*\b)", row[mid_col]):
+                    pm = re.match(rf"^\s*(?:\*\*)?({DAY_RE})\w*(?:\s*[–-]\s*({DAY_RE})\w*)?\s+(.*)$", part, re.S)
+                    if not pm:
+                        if clean(part) and not re.search(REST_RE, norm(part)):
+                            issues.append(("attn", f"{name}: couldn't tell which day '{clean(part)}' is on, so it was skipped."))
+                        continue
+                    if pm.group(2):                          # "Thu–Fri rest/travel"
+                        if block_kind(pm.group(3), None, tempo_hi) is not None:
+                            issues.append(("attn", f"{name}: '{clean(part)}' covers several days, so it was skipped."))
+                        continue
+                    items.append((pm.group(1), ("**" if part.lstrip().startswith("**") else "") + pm.group(3), None))
+            for col, day, hint in day_cols:
+                if col < len(row):
+                    items.append((day, row[col], hint))
+            for day, raw, hint in items:
+                text = clean(raw)
+                d = in_week.get(day)
+                alt = None
+                if block_kind(text, hint, tempo_hi) == "race":
+                    rd = parse_day_month(text, start.year)
+                    nd = re.search(rf"\b({DAY_RE})\w*\.?\s+(\d{{1,2}})\b(?!\s*(?:km|m\b|min|x|:))", text)
+                    if rd:
+                        d = years.date(*rd)
+                    elif nd:
+                        hit = [x for x in in_week.values() if x.day == int(nd.group(2))]
+                        if hit:
+                            d = hit[0]
+                            if DAYS[d.weekday()] != nd.group(1):
+                                alt = nd.group(1)
+                                issues.append(("attn", f"{name}: the race cell says '{nd.group(1)} {nd.group(2)}', but {d:%d %b %Y} is a {d:%A}. "
+                                                       f"The race is set to {d:%a %d %b}; change it in Edit plan if it's the {nd.group(1)}."))
+                    if d is None or not (w_from <= d <= w_to):
+                        issues.append(("attn", f"{name}: couldn't place the race '{text}' inside this week. It was skipped; add it in Edit plan."))
+                        continue
+                if d is None:                                # the column's day isn't inside this week's dates
+                    k = block_kind(text, hint, tempo_hi)
+                    if k == "note":
+                        issues.append(("attn", f"{name}: '{text}' reads like a note, not a run, so no run was added for it. Check this week against the plan."))
+                    elif k is not None:
+                        issues.append(("attn", f"{name}: '{text}' is on {day}, which isn't inside {label}. It was skipped."))
+                    continue
+                s = make(b, wk, d, raw, hint, recovery, "table", name, alt)
+                if s:
+                    w["sessions"].append(s)
+            if not recovery:
+                for day, km in layout:
+                    d = in_week.get(day)
+                    if d and not any(s["day"] == day for s in w["sessions"]):
+                        w["sessions"].append({"d": d.isoformat(), "ph": b["n"], "wk": wk, "type": "easy", "title": "Easy run", "day": day,
+                                              "km": km, "_bold": [], "_src": "layout", "_raw": f"Weekly layout: {day} {km:g} km easy"})
+            if total_col is not None and total_col < len(row):
+                tm = re.search(r"(\d+(?:\.\d+)?)", clean(row[total_col]))
+                w["total"] = float(tm.group(1)) if tm else None
+            w["sessions"].sort(key=lambda s: s["d"])
+            weeks.append(w)
+            sessions += w["sessions"]
+
+    # races: one per block with a race session, named after the block
+    races = []
+    for s in sessions:
+        if s["type"] != "race":
+            continue
+        b = blocks[s["_race_block"]]
+        r = race_from_name(b.get("title") or b.get("label", ""), md[b["span"][0]:b["span"][1]])
+        if r is None:
+            issues.append(("attn", f"{s['d']}: couldn't tell the distance or length of the race in {b.get('heading', 'Block %d' % b['n'])}. "
+                                   "Set it in Edit plan."))
+            r = {"name": b.get("title") or f"Block {b['n']} race", "kind": "distance", "km": 0}
+        r["date"] = s["d"]
+        races.append(r)
+        s["title"] = r["name"] + (" race" if r["kind"] == "distance" and not re.search(r"race|marathon", r["name"], re.I) else "")
+        s["key"] = s["title"]
+        if r["kind"] == "timed":
+            s["km"] = r.get("goal_km") or 0
+            s["min"] = round(r["hours"] * 60)
+        else:
+            s["km"] = round(r["km"] + warm_for(b), 1)
+    for b in blocks.values():
+        if "from" not in b:
+            ds = [s["d"] for s in sessions if s["ph"] == b["n"]]
+            if ds:
+                b["from"], b["to"] = date.fromisoformat(min(ds)), date.fromisoformat(max(ds))
+    return {"start": start, "weeks": weeks, "sessions": sessions, "issues": issues, "v2": True, "blocks": blocks,
+            "races": races, "paces": paces, "gym_days": gym_days, "consumed": consumed, "walk_pace": walk_pace}
+
+
 # ---------------------------------------------------------------- second reader (local AI)
 def ollama_up():
     try:
@@ -432,7 +900,7 @@ def nvidia_key():
 def ask_nvidia(model, prompt, schema, timeout=180, attempts=5):
     if PRIVACY_NAME:
         prompt = re.sub(rf"\b{re.escape(PRIVACY_NAME)}\b('s)?", "the runner", prompt, flags=re.I)
-    body = {"model": model, "temperature": 0, "max_tokens": 2048,
+    body = {"model": model, "temperature": 0, "max_tokens": 8192,   # thinking models use much of this before they answer
             "messages": [{"role": "system", "content": "Answer with JSON only, matching this JSON schema:\n" + json.dumps(schema)},
                          {"role": "user", "content": prompt}],
             "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": schema}}}
@@ -442,7 +910,10 @@ def ask_nvidia(model, prompt, schema, timeout=180, attempts=5):
     for attempt in range(attempts):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                text = json.loads(r.read())["choices"][0]["message"]["content"] or ""
+                choice = json.loads(r.read())["choices"][0]
+            if choice.get("finish_reason") == "length":   # cut off mid-answer: don't half-read it
+                raise ValueError(f"{model} ran out of room before finishing its answer")
+            text = choice["message"]["content"] or ""
             break
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
@@ -492,10 +963,10 @@ def ask_ai(model, prompt, schema, num_ctx=8192, timeout=1800, think=True):
         return json.loads(json.loads(r.read())["response"])
 
 
-def week_schema(days):
+def week_schema(days, types=("easy", "long", "tempo", "intervals", "race")):
     return {"type": "object", "properties": {"sessions": {"type": "array", "items": {"type": "object", "properties": {
         "day": {"type": "string", "enum": days},
-        "type": {"type": "string", "enum": ["easy", "long", "tempo", "intervals", "race"]},
+        "type": {"type": "string", "enum": list(types)},
         "optional": {"type": "boolean"}}, "required": ["day", "type", "optional"]}}}, "required": ["sessions"]}
 
 
@@ -522,9 +993,81 @@ WEEK_RULES = """How to read it:
 - optional = true only if a rule makes that weekday optional for this week number, or the cell says skip/optional."""
 
 
+WEEK_RULES_V2 = """How to read it:
+- Each line is a column header and its cell. A header that is a date (e.g. "Sat 19 Dec") is that day. A header that starts
+  with a weekday (e.g. "Tue speed", "Sat long", "Sun") is that weekday. A "Mid-week" cell lists several runs, each starting
+  with its weekday ("Tue 5 km easy, Wed 6 km easy"): each is one run on that day. "Thu–Fri rest/travel" is no run.
+- Only the days listed under "Days in this week" exist. A cell for any other day is not a run this week.
+- Rest, a dash, travel, or a note with no distance, time or repetitions is NOT a run.
+- Types:
+  race: the text starts with "Race". ("race rehearsal", "race pace" and "race fuelling" are not races.)
+  long: in a "long" column, a "Long run", or any run-walk.
+  intervals: repetitions ("8 × 200 m @ 34 s", "3 × (400 m + 200 m)", "500 m @ 1:24 + 300 m @ 49"), or a time trial.
+  easy: says easy or jog, or is a plain distance or time with no pace. Strides, pickups or accelerations added to a run
+    don't change its type, and strides on their own are easy.
+  tempo: a run with a faster section inside it ("2 km + 4 km @ 5:25 + 1 km", "8 km with 4 km @ 6:00"),
+    or a whole run at TEMPO or faster.
+  steady: a whole run at one set pace slower than TEMPO ("10 km @ 6:00").
+- In a week labelled "recovery", every run is easy except the long run and races.
+- A "Weekly layout" rule like "Mon Legs A + 5 km easy" adds an easy run on that day ONLY if this week has no run that day,
+  the day is in this week, and the week is not a recovery week. Gym sessions in the layout are not runs.
+- optional = true only if the text says so ("optional", "skip if", "else rest", "rest instead if").
+- Never add a run on any other day. Never split one run into several."""
+
+
+def block_prose(md, heading):
+    """The 'Weekly layout' lines of a block section."""
+    start = md.find(heading)
+    if start < 0:
+        return ""
+    nxt = re.search(r"^## ", md[start + len(heading):], re.M)
+    body = md[start:start + len(heading) + (nxt.start() if nxt else len(md))]
+    return "\n".join(clean(ln) for ln in body.split("\n") if not ln.lstrip().startswith("|") and "Weekly layout" in ln)
+
+
 def second_reader(md, plan_read, model, progress, think=True):
     weeks = plan_read["weeks"]
     results = []
+    if plan_read.get("v2"):
+        tempo = plan_read["paces"].get("tempo")
+        rules = WEEK_RULES_V2.replace("TEMPO", f"{tempo[0] // 60}:{tempo[0] % 60:02d}–{tempo[1] // 60}:{tempo[1] % 60:02d}/km" if tempo else "tempo pace")
+        for i, w in enumerate(weeks):
+            progress(i, len(weeks), w["name"][:26])
+            listing = "\n".join(f"- {h}: {c or '(empty)'}" for h, c in w["cells"])
+            days = "\n".join(f"- {dn} {dd.day} {dd:%b}" for dn, dd in w["days"])
+            prompt = (f"You check one week of a running training plan.\n\nWeek: {w['label']}\nDays in this week:\n{days}\n\n"
+                      f"This week's cells (column header: cell text):\n{listing}\n\n"
+                      f"Rules from the plan's text:\n{block_prose(md, w['heading']) or '(none)'}\n\n{rules}\n\nList this week's runs.")
+            try:
+                results.append(ask_ai(model, prompt, week_schema([dn for dn, _ in w["days"]], ("easy", "long", "steady", "tempo", "intervals", "race")),
+                                      think=think)["sessions"])
+            except Exception:
+                results.append(None)
+        progress(len(weeks), len(weeks), "races and cadence")
+        settings = {"races": []}
+        try:
+            for r in plan_read["races"]:
+                b = next(b for b in plan_read["blocks"].values() if b.get("title") and r["name"] == b["title"])
+                sec = md[b["span"][0]:b["span"][1]]
+                goal = "\n".join(clean(ln) for ln in sec.split("\n") if re.search(r"\bgoal\b", ln, re.I) and not ln.lstrip().startswith("|"))[:900]
+                a = ask_ai(model, f"This is from the section of a running plan about the race '{r['name']}'. Give the goal: either a goal "
+                                  "time and stretch time (m:ss or h:mm:ss, empty if none), or, for a race run for a set time, the goal distance "
+                                  "and fallback distance in km (0 if none).\n\n" + goal,
+                           {"type": "object", "properties": {"goal_time": {"type": "string"}, "stretch_time": {"type": "string"},
+                                                             "goal_km": {"type": "number"}, "fallback_km": {"type": "number"}},
+                            "required": ["goal_time", "stretch_time", "goal_km", "fallback_km"]}, think=think) if goal else None
+                settings["races"].append(a)
+            m = re.search(r"[Cc]adence is|[Aa]im for \d", md)
+            if m:
+                s = md.rfind("\n\n", 0, m.start()) + 2
+                e = md.find("\n\n", m.end())
+                settings.update(ask_ai(model, "What cadence target range (steps per minute) does this text recommend? Give the low and high numbers.\n\n"
+                                       + clean(md[s:e if e > 0 else None])[:900],
+                                       {"type": "object", "properties": {"cadence_low": {"type": "integer"}, "cadence_high": {"type": "integer"}},
+                                        "required": ["cadence_low", "cadence_high"]}, think=think))
+        except Exception:
+            settings = None
+        return results, settings
     for i, w in enumerate(weeks):
         progress(i, len(weeks), f"Phase {w['phase']} week {w['wk']}")
         prose = phase_prose(md, w["heading"])
@@ -586,18 +1129,20 @@ def norm_type(t):
 def compare(plan_read, ai_weeks):
     flags = []
     for w, ai in zip(plan_read["weeks"], ai_weeks):
-        name = f"Phase {w['phase']} week {w['wk']} ({w['label']})"
+        name = w.get("name") or f"Phase {w['phase']} week {w['wk']} ({w['label']})"
         if ai is None:
             flags.append(("attn", f"{name}: read by code only. The AI reader didn't answer for this week, so nothing double-checked it."))
             continue
-        code = sorted((s["day"], norm_type(s["type"])) for s in w["sessions"])
         mine = sorted((s["day"], s["type"]) for s in ai)
+        # a race whose cell names a weekday that doesn't match its date (already flagged) may be read on either day
+        code = sorted((s["_alt_day"] if s.get("_alt_day") and (s["day"], s["type"]) not in mine and (s["_alt_day"], s["type"]) in mine
+                       else s["day"], norm_type(s["type"])) for s in w["sessions"])
         if code != mine:
             only_code = [f"{d} {t}" for d, t in code if (d, t) not in mine]
             only_ai = [f"{d} {t}" for d, t in mine if (d, t) not in code]
             flags.append(("attn", f"{name}: the readers disagree. Code read: {', '.join(only_code) or 'nothing extra'}. "
                                   f"AI read: {', '.join(only_ai) or 'nothing extra'}. The code's version is used; check it against the plan."))
-        code_opt = sorted(s["day"] for s in w["sessions"] if s.get("optional"))
+        code_opt = sorted(s["day"] for s in w["sessions"] if s.get("optional"))  # (races are never optional, so _alt_day can't matter here)
         ai_opt = sorted(s["day"] for s in ai if s.get("optional"))
         if code_opt != ai_opt:
             flags.append(("minor", f"{name}: optional days differ. Code: {', '.join(code_opt) or 'none'}; AI: {', '.join(ai_opt) or 'none'}."))
@@ -613,18 +1158,16 @@ def coverage_checks(md, plan_read):
             if (b - a).days > 10:
                 errs.append(("error", f"No sessions were read between {a:%d %b %Y} and {b:%d %b %Y} ({(b - a).days} days). "
                                       "Part of the plan is in a layout this importer can't read yet."))
-    for ln in md.split("\n"):
-        cells = [c.strip().lower() for c in ln.strip().strip("|").split("|")] if ln.lstrip().startswith("|") else []
-        if cells and cells[0] in ("date", "day") and any(re.search(r"\brun\b|session", c) for c in cells[1:]):
-            errs.append(("error", "The plan has a day-by-day table (one row per date). This importer only reads tables with a "
-                                  "Week column and weekday columns (Mon, Tue...), so those days would be lost."))
-            break
-    for ln in md.split("\n"):
-        cells = [c.strip().lower() for c in ln.strip().strip("|").split("|")] if ln.lstrip().startswith("|") else []
-        if cells and cells[0] == "week" and any(re.search(r"mid-?week", c) for c in cells[1:]):
-            errs.append(("error", "The plan has a week table with a 'Mid-week' column (several days in one cell, some planned by time). "
-                                  "This importer can't split those cells yet."))
-            break
+    for ti, tb in enumerate(tables(md)):         # a schedule-like table that no reader used: its days would be lost
+        if ti in plan_read.get("consumed", ()):
+            continue
+        h0 = (tb["header"] or [""])[0].lower()
+        firsts = [clean(r[0]) for r in tb["rows"] if r]
+        dated = sum(1 for c in firsts if re.search(DATE_FIRST_RE, c))
+        if h0 in ("date", "day", "week") or (firsts and dated >= max(2, len(firsts) // 2)):
+            where = heading_at(sections(md), tb["pos"]) or "the top of the plan"
+            errs.append(("error", f"The table under '{where}' (columns: {' | '.join(tb['header'])}) looks like part of the schedule, "
+                                  "but it's in a layout this importer can't read, so those days would be lost."))
     return errs
 
 
@@ -632,7 +1175,7 @@ def rule_checks(plan_read):
     flags = []
     prev_long = None
     for w in plan_read["weeks"]:
-        name = f"Phase {w['phase']} week {w['wk']} ({w['label']})"
+        name = w.get("name") or f"Phase {w['phase']} week {w['wk']} ({w['label']})"
         days = [s["day"] for s in w["sessions"]]
         for d in set(days):
             if days.count(d) > 1:
@@ -645,14 +1188,14 @@ def rule_checks(plan_read):
             got = sum(s["km"] for s in w["sessions"] if s["type"] != "race" and s["_src"] == "table")
             if abs(got - w["total"]) > max(4, 0.2 * w["total"]):
                 flags.append(("attn", f"{name}: sessions add up to {got:.1f} km but the plan's Total says ~{w['total']:g} km. A session may be missing or misread."))
-        longs = [s["km"] for s in w["sessions"] if s["type"] == "long"]
+        longs = [s["km"] for s in w["sessions"] if s["type"] == "long" and not s.get("min")]  # (timed runs build by time)
         if longs:
             if prev_long and max(longs) - prev_long > 3.01:
                 flags.append(("minor", f"{name}: long run jumps {max(longs) - prev_long:.0f} km from last week (the plan's rule is 3 km at most)."))
             prev_long = max(longs)
         if "recovery" in w["label"].lower() or any(s["type"] == "race" for s in w["sessions"]):
             prev_long = None  # a fresh build starts after a race or recovery week
-        if not any(s["type"] in ("long", "race") for s in w["sessions"]) and "recovery" not in w["label"].lower():
+        if not any(s["type"] in ("long", "race") for s in w["sessions"]) and "recovery" not in w["label"].lower() and not w.get("partial"):
             flags.append(("minor", f"{name}: no long run or race this week."))
     return flags
 
@@ -683,6 +1226,108 @@ def settings_checks(code, ai):
     if code.get("cadence") and ai.get("cadence_low") and code["cadence"] != [ai["cadence_low"], ai["cadence_high"]]:
         flags.append(("minor", f"Cadence target: code read {code['cadence']}, AI read {[ai['cadence_low'], ai['cadence_high']]}."))
     return flags
+
+
+def settings_checks_v2(read, st, ai):
+    if ai is None:
+        return [("attn", "Read by code only for the race goals and cadence: the AI reader didn't answer those questions.")]
+    flags = []
+
+    def nt(x):
+        return re.sub(r"^0:|:00$", "", (x or "").strip())
+    for r, a in zip(read["races"], ai.get("races", [])):
+        if a is None:
+            flags.append(("attn", f"{r['name']}: read by code only. The AI reader found no goal line to check."))
+            continue
+        if r["kind"] == "distance":
+            for k, ak, word in (("goal", "goal_time", "goal"), ("stretch", "stretch_time", "stretch goal")):
+                if nt(r.get(k)) != nt(a.get(ak)):
+                    flags.append(("attn", f"{r['name']} {word}: code read {r.get(k) or 'nothing'}, AI read {a.get(ak) or 'nothing'}."))
+        else:
+            for k, word in (("goal_km", "goal distance"), ("fallback_km", "fallback distance")):
+                if abs((r.get(k) or 0) - (a.get(k) or 0)) > 0.06:
+                    flags.append(("attn", f"{r['name']} {word}: code read {r.get(k) or 'nothing'} km, AI read {a.get(k) or 'nothing'} km."))
+    if st.get("cadence") and ai.get("cadence_low") and st["cadence"] != [ai["cadence_low"], ai["cadence_high"]]:
+        flags.append(("minor", f"Cadence target: code read {st['cadence']}, AI read {[ai['cadence_low'], ai['cadence_high']]}."))
+    return flags
+
+
+def gym_blocks(gym_days):
+    """Gym days read from a day-by-day table -> gym blocks (one per run of weeks with the same weekday labels)."""
+    out = []
+    for d in sorted(gym_days):
+        wd = DAYS[d.weekday()]
+        last = out[-1] if out else None
+        if last and (d - date.fromisoformat(last["to"])).days <= 7 and last["days"].get(wd, gym_days[d]) == gym_days[d]:
+            last["days"][wd], last["to"] = gym_days[d], d.isoformat()
+        else:
+            out.append({"from": d.isoformat(), "to": d.isoformat(), "days": {wd: gym_days[d]}})
+    return out
+
+
+def build_plan_v2(current, read, st, flags):
+    """Plan format v2. Whatever the current plan has before the first imported day is kept as history."""
+    cur = json.loads(json.dumps(current)) if current else {}
+    blocks = sorted(read["blocks"].values(), key=lambda b: b["n"])
+    firsts = [b["from"] for b in blocks if "from" in b] + [date.fromisoformat(s["d"]) for s in read["sessions"]]
+    new_from = min(firsts)
+    cut = (new_from - timedelta(days=1)).isoformat()
+    nf = new_from.isoformat()
+    hist = [s for s in cur.get("sessions", []) if s["d"] < nf]
+    for s in hist:
+        if s.get("type") == "easy2":
+            s["type"] = "easy"
+    phases = []
+    for p in cur.get("phases", []):
+        if p["from"] < nf:
+            p["to"] = min(p["to"], cut)
+            phases.append(p)
+    n0 = max([p.get("n", 0) for p in phases] + [0])
+    for i, b in enumerate(blocks):
+        if "from" not in b:
+            flags.append(("attn", f"Block {b['n']}: no dates and no sessions were found for it, so it was left out."))
+            continue
+        phases.append({"n": n0 + i + 1, "short": f"B{b['n']}", "name": f"Block {b['n']} · {b.get('label') or b.get('title') or ''}".rstrip(" ·"),
+                       "from": b["from"].isoformat(), "to": b["to"].isoformat(), "first_week": 1})
+    # races: keep earlier ones as history; keep a note or status the current plan has for a race with the same name
+    old_races = {r.get("name"): r for r in cur.get("races", [])}
+    races = [r for r in cur.get("races", []) if (r.get("date") or "") < nf]
+    for r in read["races"]:
+        o = old_races.get(r["name"], {})
+        races.append({**r, **{k: o[k] for k in ("note", "status") if k in o}})
+    # (an older plan's paces are {"p200": .., "p155": ..}; only plain [low, high] ranges carry over)
+    paces = {**{k: v for k, v in cur.get("paces", {}).items() if isinstance(v, list)}, **read["paces"]}
+    if not read["paces"]:
+        flags.append(("warn", "No paces table (Session | Pace) was found, so the current paces were kept."))
+    # gym: prose rules aren't read, so the current gym days are kept wherever the plan already has them
+    gym = cur.get("gym", [])
+    read_gym = gym_blocks(read["gym_days"])
+    covered = lambda d: any(g["from"] <= d <= g["to"] for g in gym)
+    added = [g for g in read_gym if not covered(g["from"]) and not covered(g["to"])]
+    if gym:
+        flags.append(("warn", "Gym days are kept as they are in the current plan; the importer doesn't read gym days written as prose. "
+                              "Check them in Edit plan."))
+    else:
+        flags.append(("warn", "Gym days were read only from the day-by-day tables' Strength column" + (" (none found)" if not added else "") +
+                              ". Gym days written as prose weren't read; add them in Edit plan."))
+    gym = sorted(gym + added, key=lambda g: g["from"])
+    notes = st.get("notes") or cur.get("notes", [])
+    if not st.get("notes") and cur.get("notes"):
+        flags.append(("warn", "The plan has no coach-notes lines the importer reads, so the current notes were kept."))
+    sessions = []
+    old_by_key = {(s["d"], norm_type(s["type"])): s for s in cur.get("sessions", [])}
+    for s in sorted(read["sessions"], key=lambda s: s["d"]):
+        out = {"d": s["d"], "type": s["type"], "title": s["title"], "km": s["km"]}
+        for k in ("min", "pace", "optional"):
+            if s.get(k):
+                out[k] = s[k]
+        key = s.get("key") or old_by_key.get((s["d"], s["type"]), {}).get("key")
+        if key:
+            out["key"] = key
+        sessions.append(out)
+    return {"version": 2, "name": cur.get("name") or "Training plan", "start": cur.get("start") if hist else read["start"].isoformat(),
+            "races": races, "paces": paces, "cadence_target": st.get("cadence") or cur.get("cadence_target") or [165, 170],
+            "phases": phases, "gym": gym, "notes": notes, "sessions": hist + sessions}
 
 
 # ---------------------------------------------------------------- build the new plan
@@ -758,13 +1403,16 @@ def diff_plans(old, new):
         elif k not in n:
             ch["removed"].append(o[k])
         else:
-            diffs = [f for f in ("title", "km", "optional", "key") if o[k].get(f) != n[k].get(f)]
+            diffs = [f for f in ("title", "km", "optional", "key") + (("min", "pace") if new.get("version") == 2 else ())
+                     if o[k].get(f) != n[k].get(f)]
             if diffs:
                 ch["changed"].append((o[k], n[k], diffs))
     def show(v):
         return json.dumps(v, ensure_ascii=False)
-    for path in [("goals", "half", "goal"), ("goals", "half", "date"), ("goals", "half", "note"), ("goals", "800", "goal"),
-                 ("goals", "800", "stretch"), ("goals", "800", "date"), ("checkpoint_passed",), ("fast_from",), ("cadence_target",), ("paces",), ("notes",), ("start",), ("phases",)]:
+    paths = [("races",), ("paces",), ("cadence_target",), ("phases",), ("gym",), ("notes",), ("start",)] if new.get("version") == 2 else \
+        [("goals", "half", "goal"), ("goals", "half", "date"), ("goals", "half", "note"), ("goals", "800", "goal"),
+         ("goals", "800", "stretch"), ("goals", "800", "date"), ("checkpoint_passed",), ("fast_from",), ("cadence_target",), ("paces",), ("notes",), ("start",), ("phases",)]
+    for path in paths:
         a, b = old or {}, new
         for p in path:
             a = a.get(p) if isinstance(a, dict) else None
@@ -852,11 +1500,14 @@ def main():
         print("  (Couldn't fetch the latest plan from GitHub; comparing with the plan on this computer.)")
     current = json.loads(PLAN_FILE.read_text(encoding="utf-8")) if PLAN_FILE.exists() else None
 
-    read = read_plan(md)
+    v2 = is_block_plan(md)
+    read = read_block_plan(md) if v2 else read_plan(md)
     st = read_settings(md)
-    print(f"  Code reader     found {len(read['weeks'])} weeks and {len(read['sessions'])} sessions")
+    print(f"  Code reader     found {len(read['weeks'])} weeks and {len(read['sessions'])} sessions"
+          + (f", {len(read['blocks'])} blocks and {len(read['races'])} race(s)" if v2 else ""))
     if not read["sessions"]:
-        print("\n  No session tables found. The importer looks for tables with a 'Week' column and weekday columns (Mon, Tue...).")
+        print("\n  No session tables found. The importer looks for tables with a 'Week' column and weekday columns (Mon, Tue...), "
+              "or day-by-day tables (Date | Run) under 'Block' headings.")
         sys.exit(1)
 
     flags = list(read["issues"])
@@ -893,14 +1544,14 @@ def main():
             ai_weeks, ai_settings = second_reader(md, read, model, bar, think=cfg.get("import_think", True))
             print(f"\n  Second reader   done in {time.time() - t0:.0f}s")
             flags += compare(read, ai_weeks)
-            flags += settings_checks(st, ai_settings)
+            flags += settings_checks_v2(read, st, ai_settings) if v2 else settings_checks(st, ai_settings)
             ai_total, ai_checked = len(ai_weeks), sum(1 for w in ai_weeks if w is not None)
             ai_used = ai_checked > 0
-            if ai_settings is None:
+            if ai_settings is None and not v2:      # (settings_checks_v2 flags this itself)
                 flags.append(("attn", "Read by code only for the goals and checkpoint: the AI reader didn't answer those questions."))
     flags += rule_checks(read)
 
-    new = build_plan(current, read, st, ai_settings)
+    new = build_plan_v2(current, read, st, flags) if v2 else build_plan(current, read, st, ai_settings)
     ch = diff_plans(current, new)
     order = {"error": 0, "attn": 1, "warn": 2, "minor": 3}
     flags.sort(key=lambda f: order[f[0]])

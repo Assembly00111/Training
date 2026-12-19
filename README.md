@@ -60,28 +60,46 @@ editor but nobody can save. **Download** saves a copy of `plan.json` instead.
 Instead of editing session by session, you can import the plan's `.md` file. It's
 read twice, independently, and the two readings are compared:
 
-1. **Code** reads every table with a `Week` column and weekday columns (any order or
-   wording), works out the dates, estimates each session's distance, and picks up
-   rules written as sentences ("Weekly layout: Mon easy 5 km…", "Tue, Wed and Sat are
-   optional", "Add 6 × 60 m hill sprints at the end of Tuesday in weeks 1–5"). The
-   code's reading is the one that gets used.
-2. **An AI** reads each week again on its own, plus the goals, checkpoint result and
-   cadence target. It's there to catch anything the code misread.
+1. **Code** reads the schedule tables, works out the dates, estimates each session's
+   distance, and picks up rules written as sentences. It reads two kinds of plan:
+   - **Phase plans** (the half-marathon plan): a table per phase with a `Week` column
+     and weekday columns, plus sentences such as "Weekly layout: Mon easy 5 km…",
+     "Tue, Wed and Sat are optional" and "Add 6 × 60 m hill sprints at the end of
+     Tuesday in weeks 1–5".
+   - **Block plans** (the 800 m → Tuffman plan), with `## Block N: name, 19 Dec – 5 Jan`
+     sections and any of: a Timeline table (`Block | Dates`) that names the blocks;
+     day-by-day tables (`Date | Run | Strength`); week tables with weekday columns
+     (`Week | Tue speed | Thu specific | Sat long`); and week tables with a `Mid-week`
+     cell that lists several days ("Tue 5 km easy, Wed 6 km easy, Thu–Fri rest").
+     Runs planned by time ("2 h 30 run-walk", "45 min easy") keep their minutes, and
+     their distance is estimated from the pace they'll be run at (the plan's run-walk
+     average, or easy pace). Each race comes from its block's heading and goal line:
+     an 800 m gets its goal and stretch times; a 6-hour race gets its goal and
+     fallback distances and lap length. Paces come from the `Session | Pace` table.
+     Whatever the current plan has before the new plan's first day is kept as history.
 
-Then come the checks: where the two readers disagree, the plan's own weekly **Total**
-column doesn't add up, two sessions land on one day, a session falls outside its
-week, or a long run jumps more than 3 km. You see every change and anything to
-check before anything is saved.
+   Types are worked out from the wording: reps or a time trial are speed work;
+   strides, pickups and accelerations don't change a run's type; a faster section
+   inside a run makes it a tempo; a whole run at one pace slower than tempo pace is
+   steady. The code's reading is the one that gets used.
+2. **An AI** reads each week again on its own, plus the race goals (or, for phase
+   plans, the goals and checkpoint result) and the cadence target. It's there to catch
+   anything the code misread.
 
-Gym exercise details and the diet section aren't imported; gym days are kept from
-the current plan.
+Then come the checks: where the two readers disagree, the plan's own weekly total
+column (`Total` or `~km`) doesn't add up, two sessions land on one day, a session falls
+outside its week, a long run jumps more than 3 km, a cell reads like a note rather than
+a run, or a cell names a weekday that doesn't match its date ("Sat 14" when the 14th is
+a Sunday). You see every change and anything to check before anything is saved.
 
-**What it can't read yet.** The importer reads one layout: a table per phase with a
-`Week` column and one column per weekday. The 800 m → Tuffman plan (19 Dec 2026) also
-uses a table with one row per date and a week table with a "Mid-week" column holding
-several days (some planned by time). Given that plan, the importer now stops, says
-which parts it can't read, and changes nothing. That plan was entered by hand instead.
-Until the importer learns those layouts, change the plan with **✎ Edit plan**.
+Gym exercise details and the diet section aren't imported. Gym days are kept from the
+current plan. Only a brand-new plan with no gym days takes them from a day-by-day table's
+`Strength` column.
+
+**What it can't read.** If a table looks like part of the schedule (its first column
+holds dates, weekdays or week labels) but isn't in one of the layouts above, the
+importer stops, names the table, and changes nothing. Nothing is ever guessed. Change
+such a plan with **✎ Edit plan**, or ask for the importer to be taught the layout.
 
 If the AI reader fails (a model is down, or a week gets no answer), the result says
 **Read by code only** and lists the weeks nobody double-checked. It only says both
@@ -93,8 +111,8 @@ retired or unknown, the importer tries the fallbacks listed in `plan_import.py`
 
 | | NVIDIA (cloud) | My laptop (local) |
 |---|---|---|
-| Model | `nvidia/nemotron-3-ultra-550b-a55b` via build.nvidia.com (free) | `qwen3:8b` via [Ollama](https://ollama.com) |
-| Time for a full plan | about 10 minutes | about an hour, using the laptop's processor |
+| Model | `nvidia/nemotron-3-ultra-550b-a55b` via build.nvidia.com (free), or the first fallback that answers | `qwen3:8b` via [Ollama](https://ollama.com) |
+| Time for a full plan | a few minutes (about 4 for the 800 m → Tuffman plan) | about an hour, using the laptop's processor |
 | Privacy | The text it needs is sent to NVIDIA (see Privacy) | Nothing leaves the laptop |
 | Needs | `NVIDIA_API_KEY` | Ollama with `qwen3:8b`, Node.js |
 
