@@ -409,8 +409,11 @@ REST_RE = r"^(?:rest|off|travel|nothing)\b|^[—–\-]+$"
 STRIDES_RE = r"(?:\s*(?:\+|\bwith\b|\band\b)\s*)?(?:\d+\s*x\s*)?(?:\d+\s*(?:min|m|s)\s*)?\b(?:strides|pickups|accelerations)\b"
 MEASURE_RE = r"\d\s*(?:km|m|min|h|hours?|s)\b|\d\s*x\s*[\d(]"
 OPTIONAL_RE = r"\boptional\b|\bskip if\b|\belse rest\b|\brest instead\b|\bif (?:legs|you|your)\b"
-DATE_FIRST_RE = (rf"^\s*(?:{DAY_RE}\w*\.?\s+)?\d{{1,2}}\s+[A-Z][a-z]{{2}}\b|^\s*{DAY_RE}\b"
-                 rf"|^\s*(?:(?:week\s*)?\d+\s*·\s*)?\d{{1,2}}(?:\s+[A-Z][a-z]{{2}})?\s*[–-]\s*\d{{1,2}}\s+[A-Z][a-z]{{2}}")
+# a first-column cell holding a real date ("Sat 19 Dec", "6–10 Jan", "Week 2 · Nov 16"): a dated schedule row.
+# (Weekday names alone, as in a weekly template table, aren't dates: no days can be lost from such a table.)
+DATE_FIRST_RE = (rf"^\s*(?:{DAY_RE}\w*\.?\s+)?\d{{1,2}}\s+[A-Z][a-z]{{2}}\b"
+                 rf"|^\s*(?:(?:week\s*)?\d+\s*·\s*)?\d{{1,2}}(?:\s+[A-Z][a-z]{{2}})?\s*[–-]\s*\d{{1,2}}\s+[A-Z][a-z]{{2}}"
+                 rf"|^\s*(?:week\s*)?\d+\s*·\s*[A-Z][a-z]{{2}}\s+\d{{1,2}}\b")
 
 
 def norm(text):
@@ -802,7 +805,9 @@ def read_block_plan(md):
                         d = years.date(*rd)
                     elif nd:
                         hit = [x for x in in_week.values() if x.day == int(nd.group(2))]
-                        if hit:
+                        if not hit:
+                            d = None                         # the day number isn't in this week: don't guess
+                        else:
                             d = hit[0]
                             if DAYS[d.weekday()] != nd.group(1):
                                 alt = nd.group(1)
@@ -841,10 +846,12 @@ def read_block_plan(md):
             continue
         b = blocks[s["_race_block"]]
         r = race_from_name(b.get("title") or b.get("label", ""), md[b["span"][0]:b["span"][1]])
-        if r is None:
-            issues.append(("attn", f"{s['d']}: couldn't tell the distance or length of the race in {b.get('heading', 'Block %d' % b['n'])}. "
-                                   "Set it in Edit plan."))
-            r = {"name": b.get("title") or f"Block {b['n']} race", "kind": "distance", "km": 0}
+        if r is None:                 # no race card without a distance or length; the session stays, flagged
+            issues.append(("attn", f"{s['d']}: couldn't tell the distance or length of the race in {b.get('heading', 'Block %d' % b['n'])}, "
+                                   "so it isn't in the races list. Add it under Races in Edit plan."))
+            s["title"] = s["key"] = (b.get("title") or f"Block {b['n']}") + ("" if re.search(r"race", b.get("title") or "", re.I) else " race")
+            s["km"] = 0
+            continue
         r["date"] = s["d"]
         races.append(r)
         s["title"] = r["name"] + (" race" if r["kind"] == "distance" and not re.search(r"race|marathon", r["name"], re.I) else "")
@@ -1015,6 +1022,18 @@ WEEK_RULES_V2 = """How to read it:
 - Never add a run on any other day. Never split one run into several."""
 
 
+def goal_text(section):
+    """Only the goal sentence(s) of a block: the bold goal line, else sentences naming a goal, stretch or fallback.
+    Links, venues and everything else in the paragraph stay on this computer."""
+    body = "\n".join(ln for ln in section.split("\n") if not ln.lstrip().startswith("|"))
+    body = re.sub(r"\[([^\]]*)\]\([^)]*\)", "", body)
+    bold = [clean(b) for b in re.findall(r"\*\*([^*]+)\*\*", body) if re.search(r"\bgoal", b, re.I)]
+    if bold:
+        return "\n".join(bold)[:600]
+    sents = re.split(r"(?<=[.!?])\s+", clean(body))
+    return " ".join(x for x in sents if re.search(r"\b(?:goal|stretch|fallback)\b", x, re.I) and not re.search(r"https?://|www\.", x))[:600]
+
+
 def block_prose(md, heading):
     """The 'Weekly layout' lines of a block section."""
     start = md.find(heading)
@@ -1049,7 +1068,7 @@ def second_reader(md, plan_read, model, progress, think=True):
             for r in plan_read["races"]:
                 b = next(b for b in plan_read["blocks"].values() if b.get("title") and r["name"] == b["title"])
                 sec = md[b["span"][0]:b["span"][1]]
-                goal = "\n".join(clean(ln) for ln in sec.split("\n") if re.search(r"\bgoal\b", ln, re.I) and not ln.lstrip().startswith("|"))[:900]
+                goal = goal_text(sec)
                 a = ask_ai(model, f"This is from the section of a running plan about the race '{r['name']}'. Give the goal: either a goal "
                                   "time and stretch time (m:ss or h:mm:ss, empty if none), or, for a race run for a set time, the goal distance "
                                   "and fallback distance in km (0 if none).\n\n" + goal,
@@ -1164,7 +1183,7 @@ def coverage_checks(md, plan_read):
         h0 = (tb["header"] or [""])[0].lower()
         firsts = [clean(r[0]) for r in tb["rows"] if r]
         dated = sum(1 for c in firsts if re.search(DATE_FIRST_RE, c))
-        if h0 in ("date", "day", "week") or (firsts and dated >= max(2, len(firsts) // 2)):
+        if (h0 in ("date", "week") and dated) or (firsts and dated >= max(2, len(firsts) // 2)):
             where = heading_at(sections(md), tb["pos"]) or "the top of the plan"
             errs.append(("error", f"The table under '{where}' (columns: {' | '.join(tb['header'])}) looks like part of the schedule, "
                                   "but it's in a layout this importer can't read, so those days would be lost."))
