@@ -96,15 +96,41 @@ Gym exercise details and the diet section aren't imported. Gym days are kept fro
 current plan. Only a brand-new plan with no gym days takes them from a day-by-day table's
 `Strength` column.
 
-**What it can't read.** If a table looks like part of the schedule (its first column
-holds dates, weekdays or week labels) but isn't in one of the layouts above, the
-importer stops, names the table, and changes nothing. Nothing is ever guessed. Change
-such a plan with **✎ Edit plan**, or ask for the importer to be taught the layout.
+**Any other layout.** You don't have to teach the importer a new layout. There are two
+ways it copes, and neither puts a guess into your plan:
 
-Two exceptions, each listed in the result so you can see it: a fuelling table (`When |
-Long runs | Carbs per hour`) is treated as notes, but only if the long runs on its dates
-were already read from the schedule; and a week row longer than 7 days is read as a break
-if every cell says there's no training.
+- **A schedule table (best).** If the plan has a table with `Date`, `Type` and `Run`
+  columns, the importer takes every session from it and ignores how the rest is laid out:
+
+  ```
+  | Date | Type | Run | Km | Min | Gym |
+  | --- | --- | --- | --- | --- | --- |
+  | 2027-01-12 | intervals | 6 × 300 m @ 50 s, 3 min | 6 | | Push A |
+  | 2027-03-20 | race | Spring 6 Hours, goal 50 km, fallback 42.2 km | 50 | 360 | |
+  ```
+
+  Code reads it exactly, so no AI is asked and nothing is sent to one. `Km`, `Min` and
+  `Gym` are optional, and so are `Pace`, `Key` and `Optional`. With a `Gym` column, gym
+  days are replaced from the table's first day on. The import screen has ready wording to
+  give whoever writes your plan. A row that can't be read is listed. If the plan's other
+  tables can also be read, runs missing from the schedule table are listed too, and
+  distances more than 3 km apart are flagged.
+- **AI reading, for you to accept.** Otherwise, schedule-like rows, columns and bullet
+  lists that code can't read go to the AI. It only points at the words that are a run and
+  the day they're on. Code then checks that those words are in that row and that the day
+  fits its dates and weekday, and works out the type, distance and time itself. (The AI's
+  type is used where the wording doesn't settle it, and that's flagged.) Runs that pass
+  are listed next to your plan's words, unticked. Only the ones you tick are loaded.
+
+Anything still unread is listed under **Not read**, and you have to confirm you've seen
+the list before loading. The import is refused only when no runs could be read at all.
+
+A fuelling table (`When | Long runs | Carbs per hour`) is treated as notes, but only if
+the long runs on its dates were already read. A week row longer than 7 days is read as a
+break if every cell says there's no training.
+
+Run `python tests/test_import.py` after changing the importer. It uses made-up plans and
+a fake AI that makes mistakes on purpose, and sends nothing anywhere.
 
 If the AI reader fails (a model is down, or a week gets no answer), the result says
 **Read by code only** and lists the weeks nobody double-checked. It only says both
@@ -198,6 +224,7 @@ Garmin Personal API ──► pull.py ──► data/*.json ──► build.py �
 | `og.png` | The picture shown when the page's link is shared (copied into the site by `build.py --public`). |
 | `plan.json` | The training plan, session by session, used by the plan vs actual panel. |
 | `plan_import.py`, `import_plan.bat` | Reads a Markdown plan (code reader + AI reader + checks + preview). |
+| `tests/test_import.py` | Offline checks for the importer. |
 | `plan_worker.py`, `start_worker.bat` | The laptop worker for imports sent to "My laptop". |
 | `setup_worker_link.py` | Lets the site open the laptop worker (`training-worker://`). |
 | `imports/` | `request.json` (the latest encrypted upload) and `result.json` (its result). |
@@ -226,8 +253,11 @@ Garmin Personal API ──► pull.py ──► data/*.json ──► build.py �
   engines not to list it.
 - Plan files uploaded from the site are encrypted before they leave the browser; the
   repo never holds the readable file (it has notes on weight, injuries and diet).
-- Only the NVIDIA reader sends anything to an outside AI. It sends the week tables
-  and the goal, checkpoint and cadence lines, with the runner's name replaced. The
+- The import result (`imports/result.json`) is public, like the plan itself. It quotes
+  the schedule rows that need checking, so keep place names out of the plan's tables.
+- Only the NVIDIA reader sends anything to an outside AI. It sends the week tables, any
+  schedule rows or lines code couldn't read, and the goal, checkpoint and cadence lines,
+  with the runner's name replaced. A plan with a schedule table sends nothing. The
   diet section and Garmin data are never sent. NVIDIA's free trial terms allow it to
   use what's sent to improve its products. For a plan that should stay completely
   private, choose **My laptop**.

@@ -10,7 +10,10 @@ How it stays reliable:
      own. Where the two readers disagree, the preview flags it.
   3. Rule checks run on the result: the plan's own weekly totals, one session
      per day, dates inside their week, races where the text says, and so on.
-  4. Nothing is saved until you look at the preview and type "y".
+  4. A plan that ends with a schedule table (Date | Type | Run | Km | Min | Gym) is
+     read from that table alone. Other unfamiliar layouts go to the AI, whose
+     findings are checked by code and only added if you accept them.
+  5. Nothing is saved until you look at the preview and type "y".
 Standard library only. The plan never leaves this computer except as the final
 plan.json saved to your GitHub repository.
 """
@@ -241,7 +244,7 @@ def read_plan(md):
 
     weeks, sessions = [], []
     phase_no = 0
-    consumed = set()
+    consumed, skipped = set(), {}
     for ti, tb in enumerate(tables(md)):
         hdr = tb["header"]
         week_col = next((i for i, h in enumerate(hdr) if re.match(r"^week\b", h, re.I)), None)
@@ -257,8 +260,14 @@ def read_plan(md):
             label = clean(row[week_col]) if week_col < len(row) else ""
             wkm = re.match(r"^\s*(?:week\s*)?(\d+)", label, re.I)
             dm = parse_day_month(label, start.year)
+            rng = parse_range_dates(label, YearTracker(start))
+            if rng and dm:                                   # "6–12 Apr": the week starts on the 6th, and the 6 isn't a week number
+                dm = (rng[0].month, rng[0].day)
+                if not re.match(r"^\s*(?:week\s*)?\d+\s*[·:(]", label, re.I):
+                    wkm = re.match(r"(\d+)", str(r_i + 1))
             if not wkm or not dm:
                 issues.append(("error", f"{heading}: couldn't read the week label '{label}' (row {r_i + 1}). That row was skipped."))
+                skipped.setdefault(ti, []).append(r_i)
                 continue
             wk = int(wkm.group(1))
             wk_start = monday(years.date(*dm))
@@ -339,7 +348,7 @@ def read_plan(md):
                 b = clean(b).split(",")[0].rstrip(":").strip()
                 if b and not re.fullmatch(r"race.*", b, re.I):
                     s["key"] = b if len(b) > 12 else f"{b} {TYPE_WORD.get(s['type'], '')}".strip()
-    return {"start": start, "weeks": weeks, "sessions": sessions, "issues": issues, "consumed": consumed}
+    return {"start": start, "weeks": weeks, "sessions": sessions, "issues": issues, "consumed": consumed, "skipped": skipped}
 
 
 TYPE_WORD = {"tempo": "tempo", "long": "long run", "intervals": "session", "easy": "run", "easy2": "run"}
@@ -443,7 +452,21 @@ def is_break_row(hdr, row, week_col):
 def is_block_plan(md):
     tbs = tables(md)
     return bool(re.search(r"^#{1,4}\s*Block\s+\d+\b", md, re.M)) or any(date_table_cols(t) for t in tbs) or \
-        any(any(re.search(r"mid-?week", h, re.I) for h in t["header"]) for t in tbs)
+        any(any(re.search(r"mid-?week", h, re.I) for h in t["header"]) for t in tbs) or \
+        (not re.search(r"^#{1,4}\s*Phase\s+\d+\b", md, re.M) and any(readable_schedule(t, date(2000, 1, 1)) for t in tbs))
+
+
+def readable_schedule(tb, start):
+    """A day-by-day or week table whose rows carry their own dates, and which isn't a log of past results."""
+    hdr = tb["header"]
+    if schedule_cols(tb) or any(re.search(r"result|actual|achieved|avg|average", h, re.I) for h in hdr):
+        return False
+    days = [h for h in hdr[1:] if column_day(h) or re.search(r"mid-?week", h, re.I)]
+    if not (date_table_cols(tb) or (re.match(r"^week\b", hdr[0] if hdr else "", re.I) and len(days) >= 2)):
+        return False
+    years = YearTracker(start)
+    dated = sum(1 for r in tb["rows"] if r and loose_dates(r[0], years))
+    return dated >= max(1, (len(tb["rows"]) + 1) // 2)
 
 
 def date_table_cols(tb):
@@ -621,7 +644,7 @@ def read_block_plan(md):
     m = re.search(r"\b([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\b", md[:600])
     start = date(int(m.group(3)), MONTHS[m.group(1).lower()], int(m.group(2))) if m else date.today()
     tbs = tables(md)
-    consumed = set()
+    consumed, skipped, dropped_cols, breaks = set(), {}, {}, []
 
     # paces: a "Session | Pace" table
     paces = {}
@@ -670,6 +693,17 @@ def read_block_plan(md):
                                    f"{rng[0]:%d %b}–{rng[1]:%d %b}. The Timeline dates are used."))
         elif rng:
             b["from"], b["to"] = rng
+    if not any("span" in b for b in blocks.values()):      # no "Block N" headings: each section with a dated schedule is a block
+        blocks = {}
+        for tb in tbs:
+            if not readable_schedule(tb, start):
+                continue
+            span = section_span(md, secs, tb["pos"])
+            if any(b["span"] == span for b in blocks.values()):
+                continue
+            text = heading_at(secs, tb["pos"])
+            title = re.sub(r"[\s,:·(–-]*(?:\d{1,2}\s+)?" + MONTH_WORD + r".*$", "", clean(text)).strip() or clean(text) or "Training plan"
+            blocks[len(blocks) + 1] = {"n": len(blocks) + 1, "label": title, "title": title, "heading": text, "span": span, "src": "table"}
 
     weeks, sessions, gym_days = [], [], {}
     years = YearTracker(start)
@@ -734,8 +768,13 @@ def read_block_plan(md):
             for r_i, row in enumerate(tb["rows"]):
                 c0 = clean(row[0])
                 dm = re.match(rf"^({DAY_RE})?\w*\.?\s*(\d{{1,2}})\s+([A-Z][a-z]{{2}})", c0)
+                ld = None if dm and dm.group(3).lower() in MONTHS and not re.search(r"\b20\d\d\b", c0) else loose_dates(c0, years)
+                if ld and ld[0] == ld[1]:
+                    wd = weekdays_in(c0)
+                    dm = re.match(r"(\w{3})? ?(\d+) (\w{3})", f"{wd[0] if wd else ''} {ld[0].day} {ld[0]:%b}".strip())
                 if not dm or dm.group(3).lower() not in MONTHS:
                     issues.append(("error", f"Block {b['n']}: couldn't read the date '{c0}' (row {r_i + 1}). That row was skipped."))
+                    skipped.setdefault(ti, []).append(r_i)
                     continue
                 d = years.date(MONTHS[dm.group(3).lower()], int(dm.group(2)))
                 if dm.group(1) and DAYS[d.weekday()] != dm.group(1):
@@ -770,6 +809,8 @@ def read_block_plan(md):
             continue
         consumed.add(ti)
         total_col = next((i for i, h in enumerate(hdr) if re.match(r"^(?:total|~?\s*km\b)", h, re.I)), None)
+        dropped_cols[ti] = [i for i, h in enumerate(hdr) if i not in (week_col, mid_col, total_col) and not column_day(h)
+                            and not re.search(SKIP_COL_RE + "|" + FUEL_COL_RE + r"|note|comment", h, re.I)]
         sec = md[b["span"][0]:b["span"][1]]
         layout = []                                          # (day, km easy) from "Weekly layout: Mon Legs A + 5 km easy · ..."
         for lm in re.finditer(r"Weekly layout:([^\n]+)", sec):
@@ -782,9 +823,12 @@ def read_block_plan(md):
             label = clean(row[week_col]) if week_col < len(row) else ""
             lm = re.match(r"^\s*(?:week\s*)?(\d+)\s*·\s*(.*)$", label, re.I)
             wk = int(lm.group(1)) if lm else r_i + 1
-            rng = parse_range_dates(lm.group(2) if lm else label, years)
+            rng = parse_range_dates(lm.group(2) if lm else label, years) or loose_dates(label, years)
+            if rng and rng[0] == rng[1]:                     # "Week 2 · Nov 16", "w/c 16 Nov": the week starting then
+                rng = (rng[0], rng[0] + timedelta(days=6))
             if not rng:
                 issues.append(("error", f"Block {b['n']}: couldn't read the dates in the week label '{label}' (row {r_i + 1}). That row was skipped."))
+                skipped.setdefault(ti, []).append(r_i)
                 continue
             w_from, w_to = rng
             recovery = "recovery" in label.lower()
@@ -797,9 +841,11 @@ def read_block_plan(md):
                  "partial": (w_to - w_from).days < 6}
             if (w_to - w_from).days > 6 and is_break_row(hdr, row, week_col):
                 issues.append(("warn", f"{name}: a break of {(w_to - w_from).days + 1} days with no training, so nothing was added for it."))
+                breaks.append((w_from, w_to))
                 continue
             if (w_to - w_from).days > 6:
                 issues.append(("error", f"{name}: the week label covers more than 7 days. That row was skipped."))
+                skipped.setdefault(ti, []).append(r_i)
                 continue
             items = []                                       # (day, raw text, column hint)
             if mid_col is not None and mid_col < len(row):
@@ -890,7 +936,306 @@ def read_block_plan(md):
             if ds:
                 b["from"], b["to"] = date.fromisoformat(min(ds)), date.fromisoformat(max(ds))
     return {"start": start, "weeks": weeks, "sessions": sessions, "issues": issues, "v2": True, "blocks": blocks,
-            "races": races, "paces": paces, "gym_days": gym_days, "consumed": consumed, "walk_pace": walk_pace}
+            "races": races, "paces": paces, "gym_days": gym_days, "consumed": consumed, "walk_pace": walk_pace,
+            "skipped": skipped, "dropped_cols": dropped_cols, "breaks": breaks, "glob_warm": glob_warm}
+
+
+# ---------------------------------------------------------------- the standard schedule table (any plan, no guessing)
+# A plan can end with one table, | Date | Type | Run | Km | Min | Gym |, one row per day. When it's there, sessions
+# come only from it, so the rest of the plan can be laid out in any way. Optional extra columns: Pace, Key, Optional.
+SCHEDULE_TYPES = {"easy": "easy", "recovery": "easy", "long": "long", "steady": "steady", "tempo": "tempo", "threshold": "tempo",
+                  "intervals": "intervals", "interval": "intervals", "speed": "intervals", "race": "race"}
+SESSION_WORD = {"easy": "Easy run", "long": "Long run", "steady": "Steady run", "tempo": "Tempo", "intervals": "Speed session", "race": "Race"}
+BLANK_RE = r"\s*(?:[—–-]+|none|n/a)?\s*"
+MONTH_WORD = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:uary|ruary|ch|il|e|y|ust|t|tember|ober|ember)?(?![a-z])\.?"
+WEEKDAY_RE = r"\b(mon|tue|wed|thu|fri|sat|sun)(?:day|s|sday|nesday|r|rs|rsday|urday)?\b"
+
+
+def weekdays_in(text):
+    return [m.title() for m in re.findall(WEEKDAY_RE, text or "", re.I)]
+
+
+def loose_dates(text, years, anywhere=False):
+    """(first, last) dates named at the start of the text (or anywhere in it), in any common way of writing them:
+    '2027-01-06', '6–12 Jan', 'Jan 6 – 12', '28 Dec – 3 Jan', 'Mon 6 January 2027', 'Week 2 · Nov 16'. None if there are none."""
+    t = clean(text)
+    if not anywhere:
+        t = re.sub(r"^(?:w/c|w/b|week (?:of|beginning|commencing|starting))\b\s*", "", t, flags=re.I)
+        t = re.sub(r"^(?:week|wk|day)\s*(?:\d+(?!\d|\s*[–-]\s*\d|\s+" + MONTH_WORD + r"))?[\s·:.,()–-]*|^\d+\s*·\s*", "", t, flags=re.I)
+        t = re.sub(r"^" + WEEKDAY_RE + r"[\s,.]*", "", t, flags=re.I)
+    find = re.search if anywhere else re.match
+    sep = r"\s*(?:–|—|-|to|until)\s*(?:" + WEEKDAY_RE.replace("(mon", "(?:mon") + r"[\s,]*)?"
+    try:
+        m = find(r"(\d{4})-(\d{2})-(\d{2})(?:" + sep + r"(\d{4})-(\d{2})-(\d{2}))?", t)
+        if m:
+            a = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            b = date(int(m.group(4)), int(m.group(5)), int(m.group(6))) if m.group(4) else a
+            years.last = max(years.last, b)
+            return (a, b) if a <= b else None
+
+        def make_date(mon, day, year):
+            mo = MONTHS[mon[:3].lower()]
+            if year:
+                d = date(int(year), mo, int(day))
+                years.last = max(years.last, d)
+                return d
+            return years.date(mo, int(day))
+        num, yr = r"(\d{1,2})(?:st|nd|rd|th)?(?![\d:.])", r"(?:,?\s+(20\d\d))?"
+        m = find(num + r"(?:\s+" + MONTH_WORD + yr + r")?" + sep + num + r"\s+" + MONTH_WORD + yr, t)
+        if m:
+            d1, m1, y1, d2, m2, y2 = m.groups()
+            a, b = make_date(m1 or m2, d1, y1), make_date(m2, d2, y2)
+            return (a, b) if a <= b else None
+        m = find(MONTH_WORD + r"\s+" + num + sep + r"(?:" + MONTH_WORD + r"\s+)?" + num + r"(?!\s*(?:km|k\b|m\b|min|x))" + yr, t)
+        if m:
+            m1, d1, m2, d2, y2 = m.groups()
+            a, b = make_date(m1, d1, None if m2 else y2), make_date(m2 or m1, d2, y2)
+            return (a, b) if a <= b else None
+        m = find(num + r"\s+" + MONTH_WORD + yr, t)
+        if m:
+            d = make_date(m.group(2), m.group(1), m.group(3))
+            return d, d
+        m = find(MONTH_WORD + r"\s+" + num + yr, t)
+        if m:
+            d = make_date(m.group(1), m.group(2), m.group(3))
+            return d, d
+    except ValueError:       # 31 Feb and the like
+        return None
+    return None
+
+
+def schedule_cols(tb):
+    """{'date': i, 'type': i, 'run': i, ...} for a standard schedule table, else None."""
+    h = [re.sub(r"[^a-z]", "", x.lower()) for x in tb["header"]]
+    if not {"date", "type", "run"} <= set(h):
+        return None
+    return {x: i for i, x in enumerate(h) if x in ("date", "type", "run", "km", "min", "gym", "pace", "key", "optional")}
+
+
+def session_from(text, kind, ctx):
+    """(km, minutes, pace range, notes) worked out by code from a run's own words."""
+    t = norm(text)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*(?:miles?|mi)\b", lambda m: f"{float(m.group(1)) * 1.609344:.1f} km", t)
+    km, mins = block_km(t, kind, ctx["warm"], ctx["walk"], ctx["easy"])
+    if km is None:                                           # "fartlek, 40 min with ...", "long, 14 km ...": start at the first number
+        km, mins = block_km(re.sub(r"^\D+(?=\d)", "", t), kind, ctx["warm"], ctx["walk"], ctx["easy"])
+    pace = None
+    if kind in ("easy", "long", "steady", "tempo"):
+        w = round(ctx["walk"] * 60)
+        pace = [w - 10, w + 10] if re.search(r"run-walk|rehearsal|race pace", t) else pace_range(t)
+    return km, mins, pace
+
+
+def reader_context(read):
+    p = (read or {}).get("paces", {})
+    return {"easy": sum(p["easy"]) / 120 if "easy" in p else EASY_PACE_MIN, "walk": (read or {}).get("walk_pace") or WALK_PACE_MIN,
+            "warm": (read or {}).get("glob_warm") or 0.0, "tempo_hi": p.get("tempo", [0, 330])[1]}
+
+
+def race_from_text(text, block=None, md=""):
+    """Race details from the race's own words ('800 m, goal 2:15, stretch 2:12'), else from its block's heading."""
+    t = clean(text)
+    t = re.sub(r"^(?:race\b)?[\s:,!·–-]*", "", t, flags=re.I)
+    name = re.split(r"\s*[,;:(!]|\s+[–—-]\s+|\s+goal\b|\s+on\s+(?=\w+ \d|" + WEEKDAY_RE.replace("(mon", "(?:mon") + ")", t, flags=re.I)[0].strip()
+    name = re.sub(r"\s+race$", "", name, flags=re.I)
+    r = race_from_name(name, re.sub(r"\bgoal\b:?", "Goal", t, flags=re.I)) if name else None
+    if block and block.get("title") and "span" in block:
+        b = race_from_name(block["title"], md[block["span"][0]:block["span"][1]])
+        if r is None:
+            r = b
+        elif b and all(b.get(k) == r.get(k) for k in ("name", "kind")):      # the same race: its section fills in what the row leaves out
+            r = {**b, **r}
+    return r
+
+
+def cell_number(text):
+    """'12', '~12.5', '12 km' -> number; blank -> None; anything else -> ValueError."""
+    t = clean(text)
+    if re.fullmatch(BLANK_RE, t, re.I):
+        return None
+    m = re.fullmatch(r"[~≈]?\s*(\d+(?:\.\d+)?)\s*(?:km|mins?|minutes)?", t, re.I)
+    if not m:
+        raise ValueError(t)
+    return float(m.group(1))
+
+
+def exact_gym_blocks(gym_days, first, last):
+    """Gym days -> gym blocks, one per run of identical weeks, so a skipped day is never shown."""
+    weeks = {}
+    for d, g in gym_days.items():
+        weeks.setdefault(monday(d), {})[DAYS[d.weekday()]] = g
+    out = []
+    for ws in sorted(weeks):
+        a, b = max(ws, first), min(ws + timedelta(days=6), last)
+        days = {dn: weeks[ws][dn] for dn in DAYS if dn in weeks[ws]}
+        if out and out[-1]["days"] == days and date.fromisoformat(out[-1]["to"]) == a - timedelta(days=1):
+            out[-1]["to"] = b.isoformat()
+        else:
+            out.append({"from": a.isoformat(), "to": b.isoformat(), "days": days})
+    return out
+
+
+def date_list(ds):
+    ds = sorted(ds)
+    return ", ".join(f"{d.day} {d:%b}" for d in ds[:12]) + (f" and {len(ds) - 12} more" if len(ds) > 12 else "")
+
+
+def blank_out(md, tbs):
+    """The plan with these tables blanked, keeping every other character where it was."""
+    lines, pos, out = md.split("\n"), 0, []
+    starts = {tb["pos"]: len(tb["rows"]) + 2 for tb in tbs}
+    left = 0
+    for ln in lines:
+        left = starts.get(pos, left)
+        out.append(" " * len(ln) if left > 0 else ln)
+        left -= 1
+        pos += len(ln) + 1
+    return "\n".join(out)
+
+
+def read_schedule(md):
+    """Read the standard schedule table(s). None if the plan has none."""
+    tbs = [(tb, schedule_cols(tb)) for tb in tables(md)]
+    tbs = [(tb, c) for tb, c in tbs if c]
+    if not tbs:
+        return None
+    rest = blank_out(md, [tb for tb, _ in tbs])
+    try:                                                   # blocks, paces and race details still come from the plan's text
+        base = read_block_plan(rest)
+    except Exception:
+        base = {"start": date.today(), "blocks": {}, "paces": {}, "sessions": [], "races": [], "walk_pace": WALK_PACE_MIN}
+    ctx = reader_context(base)
+    ctx["warm"] = 0.0
+    issues, unread, sessions, races, gym_days, seen = [], [], [], [], {}, []
+    has_gym = any("gym" in c for _, c in tbs)
+    years = YearTracker(base["start"])
+    blocks = {n: dict(b) for n, b in base["blocks"].items() if "from" in b}
+
+    for tb, c in tbs:
+        for r_i, row in enumerate(tb["rows"]):
+            get = lambda k: clean(row[c[k]]) if k in c and c[k] < len(row) else ""
+            c0 = get("date")
+            line = " | ".join(clean(x) for x in row)[:160]
+
+            def bad(why):
+                unread.append({"where": f"Schedule table, row {r_i + 1}", "what": line, "why": why})
+            if not any(clean(x) for x in row):
+                continue
+            rng = loose_dates(c0, years)
+            if rng is None or rng[0] != rng[1]:
+                bad(f"'{c0}' isn't one date (use 2027-01-12)")
+                continue
+            d = rng[0]
+            wd = weekdays_in(c0)
+            if wd and wd[0] != DAYS[d.weekday()]:
+                issues.append(("attn", f"{d:%d %b %Y}: the schedule table calls it a {wd[0]}, but it's a {d:%A}. The date is used."))
+            seen.append(d)
+            gym = get("gym")
+            if gym and not re.fullmatch(BLANK_RE + r"|rest|off|no", gym, re.I):
+                gym_days[d] = gym
+            typ, text = get("type").lower(), get("run")
+            no_run = re.fullmatch(BLANK_RE, text, re.I) or re.search(REST_RE, norm(text))
+            if typ in ("rest", "off", "gym", "travel") or re.fullmatch(BLANK_RE, typ):
+                if not no_run and re.search(MEASURE_RE, norm(text)):
+                    bad(f"the Type is '{typ or 'blank'}' but the Run column describes a run")
+                continue
+            kind = SCHEDULE_TYPES.get(re.sub(r"\s*(?:run|session)$", "", typ))
+            if kind is None:
+                bad(f"'{typ}' isn't a run type (easy, long, steady, tempo, intervals, race or rest)")
+                continue
+            try:
+                km, mins = cell_number(get("km")), cell_number(get("min"))
+            except ValueError as e:
+                bad(f"'{e}' isn't a plain number")
+                continue
+            title = SESSION_WORD[kind] if no_run else text
+            est, est_min, pace = session_from(title, kind, ctx)
+            name = f"{d:%a} {d.day} {d:%b}"
+            if mins is None and km is None:
+                km, mins = est, est_min
+                if km is None:
+                    issues.append(("attn", f"{name}: no distance or time is given for '{title}'. Set to 0 km; fix it in Edit plan."))
+                    km = 0
+                else:
+                    issues.append(("warn", f"{name}: Km and Min are blank, so the distance ({km:g} km) was worked out from '{title}'."))
+            elif km is None:
+                km = round(mins / (ctx["walk"] if re.search(r"run-walk|rehearsal|race pace", norm(title)) else ctx["easy"]), 1)
+            elif est and not est_min and kind in ("easy", "long", "steady") and re.match(r"^\D*\d+(?:\.\d+)?\s*km\b", norm(title)) and abs(est - km) > 1:
+                issues.append(("attn", f"{name}: the Run column says '{title}' but the Km column says {km:g}. The Km column is used."))
+            s = {"d": d.isoformat(), "type": kind, "title": title, "km": km, "day": DAYS[d.weekday()], "_src": "table", "_bold": []}
+            if mins:
+                s["min"] = round(mins)
+            pace = parse_range(get("pace")) or pace
+            if pace and kind in ("easy", "long", "steady", "tempo"):
+                s["pace"] = pace
+            if re.fullmatch(r"yes|y|x|✓|optional", get("optional"), re.I) or re.search(OPTIONAL_RE, norm(text)):
+                s["optional"] = True
+            key = get("key") if not re.fullmatch(BLANK_RE, get("key"), re.I) else bold_key(row[c["run"]] if c["run"] < len(row) else "")
+            if key and kind != "race":
+                s["key"] = key
+            if kind == "race":
+                b = next((b for b in blocks.values() if b["from"] <= d <= b["to"]), None)
+                r = race_from_text(text, b, md)
+                if r is None:
+                    issues.append(("attn", f"{name}: couldn't tell the distance or length of the race '{title}', so it isn't in the races list. "
+                                           "Add it under Races in Edit plan."))
+                    s["key"] = title
+                else:
+                    r["date"] = d.isoformat()
+                    races.append(r)
+                    s["title"] = s["key"] = r["name"] + (" race" if r["kind"] == "distance" and not re.search(r"race|marathon", r["name"], re.I) else "")
+                    if r["kind"] == "timed":
+                        s["min"] = round(r["hours"] * 60)
+                        s["km"] = r.get("goal_km") or km
+                    elif not km:
+                        s["km"] = round(r["km"], 1)
+            sessions.append(s)
+
+    if not sessions:
+        return {"start": base["start"], "weeks": [], "sessions": [], "issues": issues, "unread": unread, "v2": True, "source": "schedule",
+                "blocks": blocks, "races": [], "paces": base["paces"], "gym_days": {}, "walk_pace": ctx["walk"], "consumed": set()}
+    first, last = min(seen), max(seen)
+
+    # blocks: the plan's own, trimmed to the table's dates; one plain block if it has none
+    blocks = {n: b for n, b in blocks.items() if b["to"] >= first and b["from"] <= last}
+    for b in blocks.values():
+        b["from"], b["to"] = max(b["from"], first), min(b["to"], last)
+    if not blocks:
+        blocks = {1: {"n": 1, "label": "Training plan", "from": first, "to": last}}
+    order = sorted(blocks.values(), key=lambda b: b["from"])
+    order[0]["from"], order[-1]["to"] = first, last
+    weeks = {}
+    for s in sorted(sessions, key=lambda s: s["d"]):
+        d = date.fromisoformat(s["d"])
+        s["ph"] = next((b["n"] for b in order if b["from"] <= d <= b["to"]), order[0]["n"])
+        ws = monday(d)
+        s["wk"] = (ws - monday(first)).days // 7 + 1
+        w = weeks.setdefault(ws, {"phase": s["ph"], "wk": s["wk"], "label": f"{ws.day} {ws:%b}", "name": f"Week of {ws.day} {ws:%b}", "start": ws,
+                                  "sessions": [], "total": None, "partial": ws < first or ws + timedelta(days=6) > last})
+        w["sessions"].append(s)
+
+    # does the rest of the plan agree with the table?
+    have = {}
+    for s in sessions:
+        have.setdefault(s["d"], []).append(s)
+    other = {}
+    for s in base["sessions"]:
+        other.setdefault(s["d"], []).append(s)
+    missing = [date.fromisoformat(x) for x in other if x not in have]
+    if missing:
+        unread.append({"where": "Schedule table", "what": f"No run in the schedule table on: {date_list(missing)}",
+                       "why": "the plan's other tables have a run on these days"})
+    differ = [date.fromisoformat(x) for x in other if x in have and
+              abs(sum(s["km"] or 0 for s in other[x]) - sum(s["km"] or 0 for s in have[x])) > 3]
+    if differ:
+        issues.append(("attn", f"The schedule table's distances differ by more than 3 km from the plan's other tables on: {date_list(differ)}. "
+                               "The schedule table is used."))
+    for a, b in zip(sorted(seen), sorted(seen)[1:]):
+        if (b - a).days > 10:
+            issues.append(("attn", f"The schedule table has no rows between {a.day} {a:%b} and {b.day} {b:%b} {b.year}. Check that nothing is missing."))
+    return {"start": base["start"] if base["start"] <= first else first, "weeks": [weeks[k] for k in sorted(weeks)], "sessions": sessions, "issues": issues,
+            "unread": unread, "v2": True, "source": "schedule", "blocks": blocks, "races": races, "paces": base["paces"], "gym_days": {},
+            "gym_exact": exact_gym_blocks(gym_days, first, last) if has_gym else None, "consumed": set(), "walk_pace": ctx["walk"], "first": first}
 
 
 # ---------------------------------------------------------------- second reader (local AI)
@@ -1225,31 +1570,349 @@ def is_fuelling_notes(tb, md, plan_read):
     return True
 
 
-def coverage_checks(md, plan_read):
-    """Errors when the code reader plainly missed part of the plan; any error stops the import.
-    Also returns a "warn" note for each table deliberately left out as fuelling notes."""
-    errs = []
-    ds = sorted(date.fromisoformat(s["d"]) for s in plan_read["sessions"])
-    if ds:
-        for a, b in zip(ds, ds[1:]):         # a hole in the middle of the plan (a plan may start well after its header date)
-            if (b - a).days > 10:
-                errs.append(("error", f"No sessions were read between {a:%d %b %Y} and {b:%d %b %Y} ({(b - a).days} days). "
-                                      "Part of the plan is in a layout this importer can't read yet."))
-    for ti, tb in enumerate(tables(md)):         # a schedule-like table that no reader used: its days would be lost
-        if ti in plan_read.get("consumed", ()):
+# ---------------------------------------------------------------- unfamiliar layouts: the AI points, the code reads
+# Anything schedule-like that no reader used becomes a list of rows. The AI only says which words are runs and on which
+# day. Code then checks that the words really are in that row and the day really is in its dates, and works out type,
+# distance and time itself. What passes is listed for the user to accept; what doesn't is listed as not read.
+FUEL_COL_RE = FUEL_RE + r"|\bdrink|\beat\b|\bfood"
+SKIP_COL_RE = r"strength|\bgym\b|\bpaces?\b|\bfocus\b|\bkcal\b|protein"
+TOTAL_COL_RE = r"^(?:weekly\s+)?(?:total|~?\s*km\b|volume|distance\s*/?\s*w)"
+SKIP_SECTION_RE = r"\b(?:diet|nutrition|food|meals?|gym|strength|sleep|injur|health|medical|fuel|kit|rules|paces|race strategy)"
+LINK_RE = r"\[([^\]]*)\]\([^)]*\)"
+MAX_ROWS_PER_ASK = 6
+
+
+def tidy(text):
+    """Cell or line text as shown and sent: no Markdown, links or web addresses."""
+    return re.sub(r"\s+", " ", re.sub(r"https?://\S+|www\.\S+", "", clean(re.sub(LINK_RE, r"\1", text or "")))).strip()
+
+
+def has_run(text):
+    return bool(re.search(MEASURE_RE + r"|\d\s*(?:miles?|mi)\b", norm(text)) or re.match(r"\s*race\b", text or "", re.I))
+
+
+def days_between(a, b):
+    return [a + timedelta(days=i) for i in range((b - a).days + 1)]
+
+
+def flip_tables(md):
+    """A table with weekdays down the side and weeks across the top, rewritten the usual way round (weeks as rows)."""
+    out, shift = md, 0
+    for tb in tables(md):
+        rows = [r for r in tb["rows"] if r and clean(r[0])]
+        names = [weekdays_in(clean(r[0])) for r in rows]
+        heads = tb["header"][1:]
+        weekish = [h for h in heads if re.match(r"\s*(?:week|wk)\s*\d+", h, re.I) or loose_dates(h, YearTracker(date(2000, 1, 1)))]
+        if sum(1 for n in names if len(n) == 1) < max(3, len(rows) - 2) or len(weekish) < 2 or len(weekish) != len(heads):
+            continue
+        lines = ["| Week | " + " | ".join(clean(r[0]) for r in rows) + " |", "| --- |" + " --- |" * len(rows)]
+        for i, h in enumerate(heads):
+            lines.append(f"| {h} | " + " | ".join(r[i + 1] if i + 1 < len(r) else "" for r in rows) + " |")
+        start = tb["pos"] + shift
+        end = start
+        for _ in range(len(tb["rows"]) + 2):
+            nl = out.find("\n", end)
+            end = len(out) if nl < 0 else nl + 1
+        new = "\n".join(lines) + "\n"
+        out = out[:start] + new + out[end:]
+        shift += len(new) - (end - start)
+    return out
+
+
+def unread_rows(md, read):
+    """Every schedule-like row that no reader used: [{where, pos, label, cells: [(header, text)], days: [dates] or None, total}]."""
+    secs, out = sections(md), []
+    have = {date.fromisoformat(s["d"]) for s in read["sessions"]}
+    skipped, dropped = read.get("skipped", {}), read.get("dropped_cols", {})
+    notes = []
+
+    def row_of(tb, ti, r_i, years, only=None):
+        row, hdr = tb["rows"][r_i], tb["header"]
+        label = tidy(row[0]) if row else ""
+        weekly = re.match(r"\s*(?:week|wk)\b", hdr[0] if hdr else "", re.I) or re.match(r"\s*(?:week|wk|w/c)\b", label, re.I)
+        rng = loose_dates(label, years)
+        if rng and rng[0] == rng[1] and weekly:
+            rng = (rng[0], rng[0] + timedelta(days=6))
+        cells = [(h, tidy(row[i])) for i, h in enumerate(hdr) if i and i < len(row) and (only is None or i in only)
+                 and not re.search(TOTAL_COL_RE, h, re.I) and not re.search(SKIP_COL_RE, h, re.I)]
+        if rng is None and not re.match(r"\s*(?:week|wk)?\s*\d+\b", label, re.I) and not weekdays_in(label):
+            for h, x in cells:                         # the dates may be in another column ("Week | Dates | ...")
+                rng = rng or (loose_dates(x, years) if re.search(r"date|when|day", h, re.I) else None)
+        elif rng is None:
+            rng = next((r for r in (loose_dates(x, years) for h, x in cells if re.search(r"dates?|when|starts?", h, re.I)) if r), None)
+        total = next((re.search(r"\d+(?:\.\d+)?", clean(row[i])) for i, h in enumerate(hdr) if i < len(row) and re.search(TOTAL_COL_RE, h, re.I)), None)
+        days = days_between(*rng) if rng and (rng[1] - rng[0]).days <= 62 else None
+        return {"where": tidy(heading_at(secs, tb["pos"], 6)) or "the top of the plan", "pos": tb["pos"], "table": ti, "label": label, "cells": cells,
+                "days": days, "total": float(total.group(0)) if total and only is None else None}
+
+    for ti, tb in enumerate(tables(md)):
+        years = YearTracker(read["start"])
+        rows = [row_of(tb, ti, r_i, years) for r_i in range(len(tb["rows"]))]
+        if ti in read["consumed"]:
+            years = YearTracker(read["start"])
+            for r_i in range(len(rows)):
+                if r_i in skipped.get(ti, ()):
+                    out.append(rows[r_i])
+                elif dropped.get(ti):
+                    r = row_of(tb, ti, r_i, years, dropped[ti])
+                    if any(has_run(x) for _, x in r["cells"]):
+                        out.append(r)
             continue
         h0 = (tb["header"] or [""])[0].lower()
-        firsts = [clean(r[0]) for r in tb["rows"] if r]
-        dated = sum(1 for c in firsts if re.search(DATE_FIRST_RE, c))
-        if (h0 in ("date", "week") and dated) or (firsts and dated >= max(2, len(firsts) // 2)):
-            where = heading_at(sections(md), tb["pos"]) or "the top of the plan"
-            if is_fuelling_notes(tb, md, plan_read):
-                errs.append(("warn", f"The fuelling table under '{where}' was treated as notes, not training days. "
-                                     "Its long runs are already in the schedule."))
+        labelled = [r for r in rows if (r["days"] and loose_dates(r["label"], YearTracker(read["start"]))) or
+                    (re.match(r"week|wk", h0) and re.match(r"\s*(?:week|wk)?\s*\d+\b", r["label"], re.I)) or re.match(r"\s*(?:week|wk)\s*\d+", r["label"], re.I)]
+        if not labelled or (h0 not in ("date", "week", "day", "when", "dates") and len(labelled) < max(2, len(rows) // 2)):
+            continue
+        if re.search(SKIP_SECTION_RE, heading_at(secs, tb["pos"]), re.I) or not any(has_run(x) for r in rows for _, x in r["cells"]):
+            continue
+        if is_fuelling_notes(tb, md, read):
+            notes.append(("warn", f"The fuelling table under '{heading_at(secs, tb['pos']) or 'the top of the plan'}' was treated as notes, not training days. "
+                                  "Its long runs are already in the schedule."))
+            continue
+        out += [r for r in rows if r["cells"]]
+
+    # days written as lines or bullets instead of a table
+    ctx, ctx_label, skip, years, pos = None, "", False, YearTracker(read["start"]), 0
+    lines = []
+    for ln in md.split("\n"):
+        at, pos = pos, pos + len(ln) + 1
+        if ln.lstrip().startswith("|") or not ln.strip():
+            continue
+        hm = re.match(r"^(#{1,6})\s+(.+)$", ln) or re.match(r"^\s*()\*\*([^*]+)\*\*:?\s*$", ln)
+        text = tidy(re.sub(r"^\s*(?:[-*+•]|\d+[.)])\s+", "", hm.group(2) if hm else ln))
+        if hm:
+            if len(hm.group(1)) in (1, 2):
+                skip = bool(re.search(SKIP_SECTION_RE, text, re.I))
+            rng = loose_dates(text, years, anywhere=True)
+            if rng and rng[0] == rng[1]:
+                rng = (rng[0], rng[0] + timedelta(days=6))
+            ctx, ctx_label = (days_between(*rng) if rng and (rng[1] - rng[0]).days <= 13 else None), text
+            continue
+        if skip or not has_run(text):
+            continue
+        rng, wd = loose_dates(text, years), re.match(r"\s*" + WEEKDAY_RE, text, re.I)
+        days = days_between(*rng) if rng else None
+        if days is None and wd and ctx:
+            days = [d for d in ctx if DAYS[d.weekday()] == wd.group(1).title()]
+        weekly = re.match(r"\s*(?:week|wk)\s*\d+", text, re.I)
+        if (days and len(days) <= 14 and not have & set(days)) or (not have and not out and (wd or weekly)):
+            lines.append({"where": tidy(heading_at(secs, at, 6)) or "the top of the plan", "pos": at, "table": None, "label": ctx_label if days is None or not rng else "",
+                          "cells": [("line", text)], "days": days, "total": None})
+    return out + lines, notes
+
+
+PICK_RULES = """For each row, say what it is:
+- "runs": it plans one or more runs or races. List every one.
+- "rest": it plans no running (rest, holiday, exams, travel).
+- "notes": it isn't training at all (results of past runs, eating, equipment, advice).
+For each run give:
+- date: one of that row's allowed dates (YYYY-MM-DD). Use the weekday or date written next to the run or in its column's name.
+- text: the exact words of that run, copied character for character from the row. No changes, no additions, no weekday in front.
+  Copy the whole run: "2 km + 4 km @ 5:25 + 1 km" is ONE run. Different days are different runs.
+- type: easy, long, steady, tempo, intervals or race.
+Gym and strength work, walking and rest are not runs. Never invent a run."""
+
+PICK_SCHEMA = {"type": "object", "properties": {"rows": {"type": "array", "items": {"type": "object", "properties": {
+    "row": {"type": "integer"}, "is": {"type": "string", "enum": ["runs", "rest", "notes"]},
+    "runs": {"type": "array", "items": {"type": "object", "properties": {
+        "date": {"type": "string"}, "text": {"type": "string"},
+        "type": {"type": "string", "enum": ["easy", "long", "steady", "tempo", "intervals", "race"]}}, "required": ["date", "text", "type"]}}},
+    "required": ["row", "is", "runs"]}}}, "required": ["rows"]}
+
+
+def pick_prompt(rows, start):
+    out = []
+    for i, r in enumerate(rows):
+        allowed = ", ".join(f"{DAYS[d.weekday()]} {d.isoformat()}" for d in r["days"]) if r["days"] else \
+            f"none given; work it out if you can, counting from the plan's start on {DAYS[start.weekday()]} {start.isoformat()}"
+        out.append(f"Row {i + 1}: {r['label'] or '(no label)'}\n  Under the heading: {r['where']}\n  Allowed dates: {allowed}\n" +
+                   "\n".join(f"  [{h}] {x or '(empty)'}" for h, x in r["cells"]))
+    return "These rows come from a running training plan. Find the runs in them.\n\n" + "\n\n".join(out) + "\n\n" + PICK_RULES
+
+
+def squash(text):
+    return re.sub(r"\s+", " ", norm(text).replace("–", "-").replace("—", "-").replace("’", "'")).strip(" .,;")
+
+
+def check_pick(r, ans, read, ctx, blocks, md):
+    """Check the AI's reading of one row against the row itself. -> (runs that passed, [(text, why not)])."""
+    good, bad = [], []
+    if not isinstance(ans, dict):
+        return good, [("", "the AI reader didn't answer for this row")]
+    taken = [[h, squash(x)] for h, x in r["cells"]]
+    runs = ans.get("runs") if isinstance(ans.get("runs"), list) and ans.get("is") == "runs" else []
+    for x in runs:
+        text = tidy(str(x.get("text", "")))
+        want = squash(text)
+        cell = next(((i, h, c) for i, (h, c) in enumerate(taken) if want and want in c), None)
+        if cell is None:                                     # maybe the same words planned on several days
+            cell = next(((i, h, squash(c)) for i, (h, c) in enumerate(r["cells"]) if want and want in squash(c)), None)
+        if cell is None or len(want) < 3:
+            bad.append((text[:120], "the AI's words aren't in the plan"))
+            continue
+        i, head, before = cell
+        try:
+            d = date.fromisoformat(str(x.get("date", "")))
+        except ValueError:
+            bad.append((text, "the AI gave no usable date"))
+            continue
+        concerns = []
+        if r["days"]:
+            if d not in r["days"]:
+                bad.append((text, f"the AI put it on {d.isoformat()}, outside this row's dates"))
                 continue
-            errs.append(("error", f"The table under '{where}' (columns: {' | '.join(tb['header'])}) looks like part of the schedule, "
-                                  "but it's in a layout this importer can't read, so those days would be lost."))
-    return errs
+        elif not (read["start"] <= d <= read["start"] + timedelta(days=550)):
+            bad.append((text, f"the AI put it on {d.isoformat()}, which doesn't fit the plan"))
+            continue
+        else:
+            concerns.append("The plan gives no date for this row; the AI worked it out.")
+        lead, _, tail = squash(r["cells"][i][1]).partition(want)
+        # the day(s) written right before the run ("Mon and Thu 5 km easy") or right after it ("12 km on Sunday")
+        group = re.search(r"((?:" + WEEKDAY_RE.replace("(mon", "(?:mon") + r"[\s,/&+:.-]*(?:and\s+)?)+)$", lead, re.I)
+        after = re.match(r"[\s,(]*(?:on\s+)?(" + WEEKDAY_RE.replace("(mon", "(?:mon") + ")", tail, re.I)
+        named = (weekdays_in(want) or weekdays_in(head) or (weekdays_in(group.group(1)) if group else []) or (weekdays_in(after.group(1)) if after else []) or
+                 weekdays_in(re.split(r"[;,]", lead)[-1])[-1:] or weekdays_in(lead)[-1:] or (weekdays_in(r["label"]) if len(r["days"] or []) != 1 else []))
+        own = loose_dates(text, YearTracker(read["start"]), anywhere=True)
+        if named and DAYS[d.weekday()] not in named:
+            bad.append((text, f"the plan says {' or '.join(named)}, but the AI put it on {d:%a} {d.day} {d:%b}"))
+            continue
+        if own and own[0] == own[1] and own[0] != d:
+            bad.append((text, f"the plan says {own[0].day} {own[0]:%b}, but the AI put it on {d.day} {d:%b}"))
+            continue
+        if not named and not own and len(r["days"] or [1, 2]) > 1 and r["days"]:
+            concerns.append(f"The plan doesn't name the day; the AI chose {DAYS[d.weekday()]}.")
+        taken[i][1] = taken[i][1].replace(want, " ", 1)
+        kind = block_kind(text, column_hint(head), ctx["tempo_hi"])
+        ai_kind = x.get("type") if x.get("type") in ("easy", "long", "steady", "tempo", "intervals", "race") else None
+        if kind in (None, "note"):
+            if not ai_kind:
+                bad.append((text, "it doesn't read like a run"))
+                continue
+            kind = ai_kind
+        elif ai_kind and ai_kind != kind:
+            plain = (kind == "easy" and not re.search(r"\b(?:easy|jog|recovery)\b", norm(text))) or \
+                (ai_kind == "long" and "long" in squash(r["cells"][i][1])) or (ai_kind == "tempo" and re.search(r"\b(?:tempo|threshold)\b", norm(text)))
+            concerns.append(f"Type: code says {kind}, the AI says {ai_kind}. {'The AI’s' if plain else 'The code’s'} is used.")
+            kind = ai_kind if plain else kind
+        if any(s["d"] == d.isoformat() and (norm_type(s["type"]) == kind or norm(s["title"]) == norm(text)) for s in read["sessions"]):
+            continue                                         # already read by code
+        if any(s["d"] == d.isoformat() for s in read["sessions"]):
+            concerns.append("The schedule already has another run on this day.")
+        # the title without a date or weekday in front ("9 May: 10 miles" -> "10 miles")
+        title = re.sub(r"^(?:" + WEEKDAY_RE + r"[\s,.]*)?(?:\d{1,2}\s+" + MONTH_WORD + r"|" + MONTH_WORD + r"\s+\d{1,2})?\s*:\s*", "", text, flags=re.I)
+        km, mins, pace = session_from(title, kind, ctx)
+        s = {"d": d.isoformat(), "type": kind, "title": title.strip(" !,;:") or text, "km": km or 0, "day": DAYS[d.weekday()]}
+        if mins:
+            s["min"] = mins
+        if pace:
+            s["pace"] = pace
+        if re.search(OPTIONAL_RE, norm(text)):
+            s["optional"] = True
+        race = None
+        if kind == "race":
+            b = next((b for b in blocks.values() if "span" in b and b["span"][0] <= r["pos"] < b["span"][1]), None)
+            whole = r["cells"][i][1]                         # the goal may sit after the words the AI copied
+            at = whole.find(text)
+            race = race_from_text(whole[at:] if at >= 0 else text, b, md)
+            taken[i][1] = re.sub(r"\brace\b", " ", taken[i][1])
+            if race:
+                race["date"] = s["d"]
+                s["title"] = s["key"] = race["name"] + (" race" if race["kind"] == "distance" and not re.search(r"race|marathon", race["name"], re.I) else "")
+                if race["kind"] == "timed":
+                    s["min"], s["km"] = round(race["hours"] * 60), race.get("goal_km") or 0
+                else:
+                    s["km"] = round(race["km"], 1)
+            else:
+                concerns.append("Couldn't tell the race's distance or length; add it under Races.")
+        if not s["km"] and not s.get("min"):
+            concerns.append("The plan gives no distance or time, so it's 0 km.")
+        s["_pos"], s["_ai"] = r["pos"], {"from": r["cells"][i][1][:200], "where": (r["where"] + (f" · {r['label']}" if r["label"] and r["label"] != r["where"] else ""))[:160],
+                                         "concerns": concerns, **({"race": race} if race else {})}
+        good.append(s)
+    # every run-like part of the row has to be accounted for
+    code_days = {s["d"] for s in read["sessions"]}
+    covered = bool(r["days"]) and len(r["days"]) == 1 and r["days"][0].isoformat() in code_days
+    for (h, raw), (_, left) in zip(r["cells"], taken):
+        if covered or re.search(FUEL_COL_RE, h, re.I) or re.search(r"date|when", h, re.I) or not has_run(left):
+            continue
+        if any(b and squash(b) in left for b, _ in bad):
+            continue                                         # already listed, with its reason
+        why = {"rest": "the AI read this row as rest", "notes": "the AI read this row as notes, not training"}.get(ans.get("is"), "the AI didn't list it as a run")
+        bad.append(((f"{h}: " if h != "line" else "") + (raw[:160] if ans.get("is") != "runs" else left[:160]), why))
+    if r["total"] and good:
+        week = good + [s for s in read["sessions"] if r["days"] and date.fromisoformat(s["d"]) in r["days"]]
+        got = sum(s["km"] for s in week if s["type"] != "race")
+        if min(abs(got - r["total"]), abs(sum(s["km"] for s in week) - r["total"])) > max(4, 0.2 * r["total"]):
+            for s in good:
+                s["_ai"]["concerns"].append(f"This row adds up to {got:.0f} km, but the plan's total says {r['total']:g} km.")
+    return good, bad
+
+
+def read_unfamiliar(md, read, model, progress, think=True):
+    """Ask the AI about every unread row. -> (sessions to accept, unread entries, flags)."""
+    rows, flags = unread_rows(md, read)
+    if not rows:
+        return [], [], flags
+    ctx, found, unread = reader_context(read), [], []
+    blocks = read.get("blocks", {})
+
+    def entry(r, text, why):
+        return {"where": r["where"][:120], "what": (f"{r['label'][:80]} · " if r["label"] and r["label"] != r["where"] else "") +
+                (text or " · ".join(x for _, x in r["cells"] if x))[:200], "why": why}
+    if model is None:
+        return [], [entry(r, "", "this layout needs the AI reader, which wasn't available") for r in rows], flags
+    groups, answers = [rows[i:i + MAX_ROWS_PER_ASK] for i in range(0, len(rows), MAX_ROWS_PER_ASK)], []
+    for gi, g in enumerate(groups):
+        progress(gi, len(groups), "unfamiliar parts")
+        got = {}
+        for _ in range(2):                                   # one more try if the answer is broken or skips rows
+            try:
+                a = ask_ai(model, pick_prompt(g, read["start"]), PICK_SCHEMA, think=think)
+                got = {x["row"]: x for x in a.get("rows", []) if isinstance(x, dict) and isinstance(x.get("row"), int)} | got
+            except SystemExit:
+                raise
+            except Exception:
+                pass
+            if all(i + 1 in got for i in range(len(g))):
+                break
+        answers += [(r, got.get(i + 1)) for i, r in enumerate(g)]
+    # a table the AI calls notes throughout, whose days the code has already read, really is just notes
+    by_table = {}
+    for r, a in answers:
+        if r["table"] is not None:
+            by_table.setdefault(r["table"], []).append((r, a))
+    code_days = {date.fromisoformat(s["d"]) for s in read["sessions"]}
+    just_notes = {t for t, ras in by_table.items() if all(a and a.get("is") == "notes" for _, a in ras) and
+                  all(r["days"] and (code_days & set(r["days"]) or max(r["days"]) < min(code_days, default=date.min)) for r, _ in ras)}
+    for t in just_notes:
+        flags.append(("warn", f"The table under '{by_table[t][0][0]['where']}' was treated as notes, not training days (the AI reader's view; its days are already in the schedule)."))
+    for r, a in answers:
+        if r["table"] in just_notes and r["table"] is not None:
+            continue
+        good, bad = check_pick(r, a, read, ctx, blocks, md)
+        found += good
+        unread += [entry(r, t, why) for t, why in bad]
+    seen, uniq = set(), []
+    for s in sorted(found, key=lambda s: s["d"]):
+        k = (s["d"], norm(s["title"]))
+        if k not in seen:
+            seen.add(k)
+            uniq.append(s)
+    return uniq, unread, flags
+
+
+def gaps(read, sessions):
+    """Stretches of more than 10 days with no runs, unless the plan says they're a break."""
+    ds, out = sorted({date.fromisoformat(s["d"]) for s in sessions}), []
+    for a, b in zip(ds, ds[1:]):
+        if (b - a).days > 10 and not any(x <= b and y >= a for x, y in read.get("breaks", [])):
+            out.append({"where": "Schedule", "what": f"Nothing between {a.day} {a:%b} and {b.day} {b:%b} {b.year} ({(b - a).days} days)",
+                        "why": "no runs were found there. Check whether the plan has some"})
+    return out
+
+
+SCHEDULE_HELP = ("End the plan with a schedule table (Date | Type | Run | Km | Min | Gym, one row per day) and it can always be read. "
+                 "The dashboard's import screen has the wording to copy.")
 
 
 def rule_checks(plan_read):
@@ -1351,7 +2014,7 @@ def build_plan_v2(current, read, st, flags):
     cur = json.loads(json.dumps(current)) if current else {}
     blocks = sorted(read["blocks"].values(), key=lambda b: b["n"])
     firsts = [b["from"] for b in blocks if "from" in b] + [date.fromisoformat(s["d"]) for s in read["sessions"]]
-    new_from = min(firsts)
+    new_from = min(firsts) if read.get("source") != "schedule" else read["first"]
     cut = (new_from - timedelta(days=1)).isoformat()
     nf = new_from.isoformat()
     hist = [s for s in cur.get("sessions", []) if s["d"] < nf]
@@ -1364,6 +2027,11 @@ def build_plan_v2(current, read, st, flags):
             p["to"] = min(p["to"], cut)
             phases.append(p)
     n0 = max([p.get("n", 0) for p in phases] + [0])
+    if read.get("source") == "schedule" and phases and blocks and "from" in blocks[0]:
+        b, last = blocks[0], max(phases, key=lambda p: p["to"])   # the table starts partway through a block the plan already has
+        if last["to"] == cut and last["name"].split("·")[-1].strip() == (b.get("label") or b.get("title") or ""):
+            last["to"] = b["to"].isoformat()
+            blocks = blocks[1:]
     for i, b in enumerate(blocks):
         if "from" not in b:
             flags.append(("attn", f"Block {b['n']}: no dates and no sessions were found for it, so it was left out."))
@@ -1385,7 +2053,10 @@ def build_plan_v2(current, read, st, flags):
     read_gym = gym_blocks(read["gym_days"])
     covered = lambda d: any(g["from"] <= d <= g["to"] for g in gym)
     added = [g for g in read_gym if not covered(g["from"]) and not covered(g["to"])]
-    if gym:
+    if read.get("gym_exact") is not None:                    # the schedule table's Gym column: exact, so it replaces the old days
+        gym, added = [{**g, "to": min(g["to"], cut)} for g in gym if g["from"] < nf], read["gym_exact"]
+        flags.append(("warn", "Gym days come from the schedule table's Gym column."))
+    elif gym:
         flags.append(("warn", "Gym days are kept as they are in the current plan; the importer doesn't read gym days written as prose. "
                               "Check them in Edit plan."))
     else:
@@ -1474,6 +2145,43 @@ def build_plan(current, read, st, ai_settings):
     return {k: new[k] for k in order if k in new} | {k: v for k, v in new.items() if k not in order}
 
 
+def place_in_blocks(read, ai_sessions):
+    """Make sure the plan has a block around every AI-read session, so its dates and history cut-off come out right."""
+    blocks = read["blocks"]
+    outside = []
+    for s in ai_sessions:
+        d = date.fromisoformat(s["d"])
+        if any("from" in b and b["from"] <= d <= b["to"] for b in blocks.values()):
+            continue
+        b = next((b for b in blocks.values() if "span" in b and b["span"][0] <= s["_pos"] < b["span"][1]), None)
+        if b is None or any(o is not b and "from" in o and not (o["to"] < min(d, b.get("from", d)) or o["from"] > max(d, b.get("to", d))) for o in blocks.values()):
+            outside.append(d)
+            continue
+        b["from"], b["to"] = min(d, b.get("from", d)), max(d, b.get("to", d))
+    for d in sorted(outside):
+        before = [b for b in blocks.values() if "to" in b and b["to"] < d]
+        after = [b for b in blocks.values() if "from" in b and b["from"] > d]
+        if before:
+            max(before, key=lambda b: b["to"])["to"] = d
+        elif after:
+            min(after, key=lambda b: b["from"])["from"] = d
+        else:
+            n = max(blocks, default=0) + 1
+            blocks[n] = {"n": n, "label": "Training plan", "from": d, "to": d}
+    for n in [n for n, b in blocks.items() if "from" not in b and ai_sessions and not any(s["ph"] == n for s in read["sessions"])]:
+        del blocks[n]
+
+
+def add_accepted(plan, offer):
+    """Put accepted AI-read sessions into the plan, without the review details."""
+    for o in offer:
+        s = {k: v for k, v in o.items() if k in ("d", "type", "title", "km", "min", "pace", "optional", "key")}
+        plan["sessions"].append(s)
+        if o.get("race") and "races" in plan and not any(r.get("date") == o["race"]["date"] for r in plan["races"]):
+            plan["races"].append(o["race"])
+    plan["sessions"].sort(key=lambda s: s["d"])
+
+
 def diff_plans(old, new):
     ch = {"added": [], "removed": [], "changed": [], "settings": []}
     o = {(s["d"], norm_type(s["type"])): s for s in (old or {}).get("sessions", [])}
@@ -1504,8 +2212,16 @@ def diff_plans(old, new):
 
 
 # ---------------------------------------------------------------- preview page
-def preview_html(src, new, ch, flags, ai_used, model):
+def preview_html(src, new, ch, flags, ai_used, model, offer=(), unread=()):
     e = html.escape
+    more = ""
+    if offer:
+        more += "<h2>Read by AI: check these against your plan</h2><div class=\"card\"><ul>" + "".join(
+            f"<li>{e(o['d'])} · {e(o['type'])} · <b>{e(o['title'])}</b> · {o['km']:g} km<br><span class=\"sub\">Plan says: “{e(o['from'])}” ({e(o['where'])})"
+            + "".join(f"<br>⚠ {e(c)}" for c in o["concerns"]) + "</span></li>" for o in offer) + "</ul></div>"
+    if unread:
+        more += "<h2>Not read: these won't be in the plan</h2><div class=\"card\"><ul>" + "".join(
+            f"<li><b>{e(u['where'])}</b>: {e(u['what'])} <span class=\"sub\">({e(u['why'])})</span></li>" for u in unread) + "</ul></div>"
     sev = {"error": ("Couldn't read", "#e66767"), "attn": ("Check this", "#fab219"), "warn": ("Note", "#8b8a85"), "minor": ("Minor", "#8b8a85")}
     flag_rows = "".join(f'<li><b style="color:{sev[k][1]}">{sev[k][0]}:</b> {e(t)}</li>' for k, t in flags) or '<li style="color:#2fbf4f">No problems found. Both readers agree and every check passed.</li>'
     sess = lambda s: f"{e(s['d'])} · {e(s['type'])} · {e(s['title'])} · {s['km']:g} km{' · optional' if s.get('optional') else ''}{' · ★ ' + e(s['key']) if s.get('key') else ''}"
@@ -1521,7 +2237,7 @@ li{{margin:4px 0}} s{{color:#8b8a85}} .sub{{color:#8b8a85;font-size:13px}} .big{
 <div class="card"><div class="sub">Added / removed / changed</div><div class="big">{len(ch['added'])} / {len(ch['removed'])} / {len(ch['changed'])}</div></div>
 <div class="card"><div class="sub">Needs your attention</div><div class="big" style="color:{'#fab219' if n_attn else '#2fbf4f'}">{n_attn}</div></div></div>
 <h2>Checks</h2><div class="card"><ul>{flag_rows}</ul></div>
-<h2>Goals and settings that change</h2><div class="card"><ul>{settings or '<li class="sub">No changes</li>'}</ul></div>
+{more}<h2>Goals and settings that change</h2><div class="card"><ul>{settings or '<li class="sub">No changes</li>'}</ul></div>
 <h2>Sessions added</h2><div class="card"><ul>{''.join(f'<li>{sess(s)}</li>' for s in ch['added']) or '<li class="sub">None</li>'}</ul></div>
 <h2>Sessions removed</h2><div class="card"><ul>{''.join(f'<li>{sess(s)}</li>' for s in ch['removed']) or '<li class="sub">None</li>'}</ul></div>
 <h2>Sessions changed</h2><div class="card"><ul>{changed or '<li class="sub">None</li>'}</ul></div>
@@ -1581,32 +2297,29 @@ def main():
         print("  (Couldn't fetch the latest plan from GitHub; comparing with the plan on this computer.)")
     current = json.loads(PLAN_FILE.read_text(encoding="utf-8")) if PLAN_FILE.exists() else None
 
-    v2 = is_block_plan(md)
-    read = read_block_plan(md) if v2 else read_plan(md)
+    read, v2 = read_schedule(md), True
+    by_table = read is not None
+    if by_table:
+        print(f"  Schedule table  found {len(read['sessions'])} sessions. The rest of the plan's layout doesn't matter.")
+    else:
+        md = flip_tables(md)
+        v2 = is_block_plan(md)
+        read = read_block_plan(md) if v2 else read_plan(md)
+        if not v2 and not read["sessions"]:
+            read, v2 = read_block_plan(md), True
+        print(f"  Code reader     found {len(read['weeks'])} weeks and {len(read['sessions'])} sessions"
+              + (f", {len(read['blocks'])} blocks and {len(read['races'])} race(s)" if v2 else ""))
     st = read_settings(md)
-    print(f"  Code reader     found {len(read['weeks'])} weeks and {len(read['sessions'])} sessions"
-          + (f", {len(read['blocks'])} blocks and {len(read['races'])} race(s)" if v2 else ""))
-    if not read["sessions"]:
-        print("\n  No session tables found. The importer looks for tables with a 'Week' column and weekday columns (Mon, Tue...), "
-              "or day-by-day tables (Date | Run) under 'Block' headings.")
-        sys.exit(1)
-
     flags = list(read["issues"])
-    cover = coverage_checks(md, read)
-    flags += [f for f in cover if f[0] != "error"]
-    cover = [f for f in cover if f[0] == "error"]
-    if cover:
-        msg = ("This plan can't be imported yet, so nothing was changed. " + " ".join(t for _, t in cover) +
-               " Edit the plan on the dashboard instead (Edit plan), or ask for the importer to be taught this layout.")
-        print("\n  " + msg)
-        if CI_OUT:
-            ci_write({"ok": False, "error": msg})
-            return                     # (an exit here would be caught below and its message replaced)
-        sys.exit(2)
+    unread = list(read.get("unread", []))
+    ai_sessions = []
     ai_used = False
     ai_settings = None
     ai_checked = ai_total = 0
-    if "--no-ai" in sys.argv:
+    reader = None                                            # the AI that reads unfamiliar parts, once one has answered
+    if by_table:
+        pass                                                 # nothing to work out, so no AI is asked and nothing is sent anywhere
+    elif "--no-ai" in sys.argv:
         flags.append(("warn", "Second reader switched off (--no-ai): only the code reader and rule checks were used."))
     elif backend == "nvidia" and not has_key:
         flags.append(("attn", "NVIDIA was chosen but NVIDIA_API_KEY isn't set (in .env.local, or as a secret on GitHub), so there was no second reader."))
@@ -1622,7 +2335,8 @@ def main():
                 model = None
             else:
                 model = "nvidia:" + ok
-        if model:
+        reader = model
+        if model and read["weeks"]:
             t0 = time.time()
             ai_weeks, ai_settings = second_reader(md, read, model, bar, think=cfg.get("import_think", True))
             print(f"\n  Second reader   done in {time.time() - t0:.0f}s")
@@ -1632,17 +2346,43 @@ def main():
             ai_used = ai_checked > 0
             if ai_settings is None and not v2:      # (settings_checks_v2 flags this itself)
                 flags.append(("attn", "Read by code only for the goals and checkpoint: the AI reader didn't answer those questions."))
+    if not by_table:
+        ai_sessions, more, notes = read_unfamiliar(md, read, reader, bar, think=cfg.get("import_think", True))
+        if ai_sessions or more:
+            print(f"\n  Unfamiliar parts  {len(ai_sessions)} session(s) read by the AI for you to accept, {len(more)} part(s) not read")
+        # rows the readers skipped are covered above, either as sessions to accept or as parts that weren't read
+        flags = [f for f in flags if not (f[0] == "error" and f[1].endswith("That row was skipped."))] + notes
+        unread += more + gaps(read, read["sessions"] + ai_sessions)
+        ai_used = ai_used or bool(ai_sessions)
+    if not read["sessions"] and not ai_sessions:
+        msg = "No runs could be read from this plan, so nothing was changed. " + \
+              (f"{unread[0]['where']}: {unread[0]['why']}. " if unread else "") + SCHEDULE_HELP
+        print("\n  " + msg)
+        if CI_OUT:
+            ci_write({"ok": False, "error": msg, "help": "schedule"})
+            return                     # (an exit here would be caught below and its message replaced)
+        sys.exit(2)
     flags += rule_checks(read)
 
+    if v2:
+        place_in_blocks(read, ai_sessions)
     new = build_plan_v2(current, read, st, flags) if v2 else build_plan(current, read, st, ai_settings)
     ch = diff_plans(current, new)
+    ai_days = {s["d"] for s in ai_sessions}
+    ch["removed"] = [s for s in ch["removed"] if s["d"] not in ai_days]      # these days get an AI-read session instead
+    offer = [{**{k: v for k, v in s.items() if not k.startswith("_") and k != "day"}, **s["_ai"]} for s in ai_sessions]
     order = {"error": 0, "attn": 1, "warn": 2, "minor": 3}
     flags.sort(key=lambda f: order[f[0]])
     PREVIEW_FILE.parent.mkdir(exist_ok=True)
-    PREVIEW_FILE.write_text(preview_html(src.name, new, ch, flags, ai_used, model or "none"), encoding="utf-8")
+    PREVIEW_FILE.write_text(preview_html(src.name, new, ch, flags, ai_used, model or "none", offer, unread), encoding="utf-8")
     n_attn = sum(1 for k, _ in flags if k in ("attn", "error"))
     print(f"\n  Result          {len(new['sessions'])} sessions · {len(ch['added'])} added, {len(ch['removed'])} removed, {len(ch['changed'])} changed · "
-          f"{len(ch['settings'])} settings changed · {n_attn} item(s) to check")
+          f"{len(ch['settings'])} settings changed · {n_attn} item(s) to check"
+          + (f" · {len(offer)} read by AI, to accept" if offer else "") + (f" · {len(unread)} part(s) not read" if unread else ""))
+    for u in unread:
+        print(f"    ? NOT READ  {u['where']}: {u['what']} ({u['why']})")
+    for o in offer:
+        print(f"    ? READ BY AI  {o['d']} · {o['type']} · {o['title']} · {o['km']:g} km" + "".join(f"\n        {c}" for c in o["concerns"]))
     for k, t in flags:
         if k in ("attn", "error"):
             print(f"    ! {t}")
@@ -1651,6 +2391,7 @@ def main():
         webbrowser.open(PREVIEW_FILE.as_uri())
     if CI_OUT:
         ci_write({"ok": True, "model": model.replace("nvidia:", "") if ai_used else None, "ai_used": ai_used,
+                  "source": "schedule" if by_table else "tables", "ai_sessions": offer, "unread": unread,
                   "ai_weeks_checked": ai_checked, "ai_weeks_total": ai_total,
                   "flags": flags, "counts": {k: len(v) for k, v in ch.items()},
                   "changes": {"added": ch["added"], "removed": ch["removed"],
@@ -1659,11 +2400,16 @@ def main():
                   "plan": new})
         print("  Result written for the dashboard.")
         return
+    if offer and "--dry-run" not in sys.argv:
+        if input(f"\n  The AI read {len(offer)} session(s) that code couldn't (listed above). Add them? Type y for yes, anything else to leave them out: ").strip().lower() == "y":
+            add_accepted(new, offer)
     if "--dry-run" in sys.argv:
         json.dump(new, open(ROOT / "data" / "plan_import_result.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)
         print("  Dry run: nothing saved.")
         return
 
+    if unread:
+        print(f"\n  {len(unread)} part(s) of the plan weren't read (listed above) and won't be in it unless you add them.")
     ans = input("\n  Save this plan and publish it? Type y for yes, anything else to cancel: ").strip().lower()
     if ans != "y":
         print("  Cancelled. Nothing was changed.")

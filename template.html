@@ -197,6 +197,14 @@ dialog#pe::backdrop { background:rgba(0,0,0,.55); }
 #pe-import details { margin-top:6px; } #pe-import summary { cursor:pointer; color:var(--ink2); }
 #pe-import .flag-attn, #pe-import .flag-error { color:var(--warn, var(--accent)); font-weight:600; }
 #pe-import .muted { color:var(--ink2); }
+#pe-import h4 { margin:14px 0 2px; font-size:13px; }
+#pe-import .imp-pick { list-style:none; padding:0; }
+#pe-import .imp-pick li { display:flex; gap:10px; align-items:flex-start; padding:8px 0; margin:0; border-top:1px solid var(--border); }
+#pe-import .imp-pick li:first-child { border-top:0; }
+#pe-import .imp-pick label { display:block; font-size:13px; color:var(--ink); flex:1; min-width:0; overflow-wrap:anywhere; cursor:pointer; }
+#pe-import .imp-pick input, #pe-import .imp-seen input { width:18px; height:18px; margin:1px 0 0; flex:none; accent-color:var(--accent); }
+#pe-import .imp-seen { display:flex; flex-direction:row; font-size:13px; color:var(--ink); gap:10px; align-items:flex-start; margin-top:8px; cursor:pointer; }
+#pe-import button:disabled { opacity:.5; cursor:not-allowed; }
 @media (max-width:640px) { #pe-import { margin:12px 12px 0; } }
 .pe-status { font-size:12.5px; min-height:1em; } .pe-status.good { color:var(--good); } .pe-status.bad { color:var(--bad); }
 #pe-token { width:260px; }
@@ -1339,6 +1347,32 @@ const IMP_ENGINE_KEY = 'plan-import-engine';
 // Has to run straight from a click; on other devices (or before setup) the browser just ignores it.
 const WORKER_LINK = 'training-worker://start';
 function launchWorker() { const a = document.createElement('a'); a.href = WORKER_LINK; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+// What to give whoever (or whatever) writes the plan, so the importer never has to work out a layout.
+const IMP_ASK = `Write the plan however you like, but end it with this section, so my dashboard can read it exactly:
+
+## Dashboard schedule
+
+| Date | Type | Run | Km | Min | Gym |
+| --- | --- | --- | --- | --- | --- |
+| 2027-01-12 | intervals | 6 × 300 m @ 50 s, 3 min | 6 | | Push A |
+| 2027-01-13 | rest | | | | |
+| 2027-02-20 | long | 2 h run-walk | | 120 | |
+| 2027-03-20 | race | Spring 6 Hours, goal 50 km, fallback 42.2 km | 50 | 360 | |
+
+Rules for the table:
+- One row for every day of the plan, from the first day to the last, including rest days.
+- Date: always YYYY-MM-DD.
+- Type: easy, long, steady, tempo, intervals, race or rest. Nothing else.
+- Run: a short description. Put paces after @, like "8 km @ 6:00". No place names.
+- Km: the total distance, including warm-up and cool-down. For a run planned by time, leave Km empty and fill in Min.
+- Race rows: the race's name or distance, then its goal, like "10 km, goal 48:00, stretch 47:00".
+- Gym: the gym session that day, or empty.
+- The table must match the rest of the plan exactly.`;
+const impAskHtml = () => `<details><summary>Make every plan readable: the wording to give your plan writer</summary>
+    <div class="muted" style="margin:6px 0">Paste this into the chat (or send it to the coach) that writes your plan. A plan that ends with this table is read exactly, with no AI and nothing to teach.</div>
+    <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:0;padding:10px;border-radius:8px;background:var(--card)">${esc(IMP_ASK)}</pre>
+    <div class="imp-actions"><button type="button" class="pe-secondary" data-imp="copy-ask">Copy the wording</button></div></details>`;
+const hasScheduleTable = text => text.split('\n').some(l => { const h = l.toLowerCase().split('|').map(c => c.replace(/[^a-z]/g, '')); return l.trim().startsWith('|') && ['date', 'type', 'run'].every(k => h.includes(k)); });
 let impFile = null;   // {text, name} of the picked file, kept in memory so you can switch reader without picking it again
 
 async function pickPlan(file) {
@@ -1349,25 +1383,27 @@ async function pickPlan(file) {
   if (document.getElementById('pe-remember').checked) writeToken(token);
   if (file.size > 400000) { peStatus('That file is too big for a training plan.', 'bad'); return; }
   const text = await file.text();
-  if (!/^\s*\|.*\|\s*$/m.test(text)) { peStatus("That file has no tables. The importer reads plans whose weeks are in a Markdown table.", 'bad'); return; }
+  if (!/\d/.test(text)) { peStatus("That file doesn't look like a training plan: it has no dates or distances.", 'bad'); return; }
   impFile = {text, name: file.name};
-  if (!CFG.import_local_public_key) { importPlan('nvidia'); return; }
+  // a schedule table needs no AI: the GitHub job reads it by code alone, and nothing goes to NVIDIA
+  if (!CFG.import_local_public_key || hasScheduleTable(text)) { importPlan('nvidia', hasScheduleTable(text)); return; }
   let last = 'nvidia'; try { last = localStorage.getItem(IMP_ENGINE_KEY) || 'nvidia'; } catch (e) {}
   const opt = (eng, title, sub, btn) => `<div class="${eng === last ? 'last' : ''}"><b>${title}</b><p>${sub}</p>
       <button type="button" class="${eng === last ? 'pe-primary' : 'pe-secondary'}" data-imp="go-${eng}">${btn}</button></div>`;
   impBox(`<h3>Who should double-check ${esc(file.name)}?</h3>
-    <div class="muted">Code reads the plan either way; an AI then reads each week on its own to catch mistakes.</div>
+    <div class="muted">Code reads the plan either way. An AI then checks each week on its own, and reads any part whose layout is new; you accept those runs yourself.</div>
     <div class="pe-choice">
       ${opt('nvidia', 'NVIDIA (cloud)', 'About 10 minutes. Works anytime.', 'Use NVIDIA')}
       ${opt('local', 'My laptop (local qwen3)', 'About an hour. Private. On the laptop this opens the plan worker (your browser asks first); it closes when done.', 'Use my laptop')}
     </div>
+    ${impAskHtml()}
     <div class="imp-actions"><button type="button" class="pe-link" style="margin-left:0" data-imp="discard">Cancel</button></div>`);
 }
 
-async function importPlan(engine) {
+async function importPlan(engine, table) {
   if (!impFile) { peStatus('Pick the file again with ⇪ Import .md.', 'bad'); return; }
   const {text, name} = impFile;
-  try { localStorage.setItem(IMP_ENGINE_KEY, engine); } catch (e) {}
+  if (!table) { try { localStorage.setItem(IMP_ENGINE_KEY, engine); } catch (e) {} }   // (not a choice you made)
   peStatus('Encrypting and uploading…');
   try {
     const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -1380,7 +1416,7 @@ async function importPlan(engine) {
     const res = await fetch(api, {method: 'PUT', headers: {...ghHdr(), 'Content-Type': 'application/json'},
       body: JSON.stringify({message: 'Plan import request (encrypted)', content: b64utf8(body), sha, branch: 'main'})});
     if (!res.ok) throw new Error(res.status === 401 ? 'GitHub says the token is wrong or has expired.' : (res.status === 403 || res.status === 404) ? "The token doesn't have permission to change this repository's contents." : `GitHub returned an error (${res.status}).`);
-    impSetPending({id, at: Date.now(), name, engine});
+    impSetPending({id, at: Date.now(), name, engine, table: !!table});
     peStatus('Uploaded (encrypted).', 'good');
     impWait();
   } catch (e) {
@@ -1397,7 +1433,8 @@ function impWait() {
   let body;
   if (!local) {
     body = `<h3>Reading ${esc(p.name || 'your plan')} on GitHub…</h3>
-      <div>Code reads every table, then NVIDIA's AI checks each week on its own. This usually takes about 10 minutes
+      <div>${p.table ? "The plan has a schedule table, so code reads it exactly and no AI is needed. This usually takes a minute or two"
+        : "Code reads every table, then NVIDIA's AI checks each week on its own. This usually takes about 10 minutes"}
         (<b>${mins} min</b> so far). ${later}</div>
       <div class="imp-actions"><a href="https://github.com/${esc(CFG.repo)}/actions/workflows/import-plan.yml" target="_blank" rel="noopener" style="color:var(--accent)">Watch it on GitHub</a>
         <button type="button" class="pe-link" style="margin-left:12px" data-imp="discard">Stop waiting</button></div>`;
@@ -1440,6 +1477,7 @@ function impShow(res) {
   impResult = res;
   if (!res.ok) {
     impBox(`<h3>The import didn't work</h3><div>${esc(res.error || 'Unknown error.')}</div>
+      ${res.help === 'schedule' ? impAskHtml() : ''}
       <div class="imp-actions"><a href="https://github.com/${esc(CFG.repo)}/actions/workflows/import-plan.yml" target="_blank" rel="noopener" style="color:var(--accent)">See the job on GitHub</a>
       <button type="button" class="pe-secondary" data-imp="discard">Dismiss</button></div>`);
     return;
@@ -1451,17 +1489,30 @@ function impShow(res) {
   const c = res.changes, n = res.counts;
   // Old results have no week counts; treat those as fully checked only if the AI ran and nothing was flagged.
   const aiFull = !!res.ai_used && (res.ai_weeks_total == null || res.ai_weeks_checked === res.ai_weeks_total);
+  const byTable = res.source === 'schedule', offer = res.ai_sessions || [], unread = res.unread || [];
+  const pick = offer.length ? `<h4>Read by AI: accept each run you agree with (${offer.length})</h4>
+    <div class="muted">Code couldn't read these on its own. Tick a run to add it; anything left unticked stays out of your plan.</div>
+    <ul class="imp-pick">${offer.map((s, i) => `<li><input type="checkbox" id="imp-p${i}" data-pick="${i}"><label for="imp-p${i}"><b>${ses(s)}</b> · ${esc(TYPE_LABEL[s.type] || s.type)}
+      <div class="muted">Your plan says: “${esc(s.from)}” (${esc(s.where)})</div>
+      ${(s.concerns || []).map(x => `<div class="flag-attn">Check: ${esc(x)}</div>`).join('')}</label></li>`).join('')}</ul>
+    <div class="imp-actions"><button type="button" class="pe-secondary" data-imp="pick-all">Tick all ${offer.length}</button></div>` : '';
+  const miss = unread.length ? `<h4><span class="flag-error">Not read (${unread.length})</span></h4>
+    <div class="muted">These parts of your plan won't be loaded. Add any runs they hold yourself in the editor below.</div>
+    <ul>${unread.map(u => `<li><b>${esc(u.where)}:</b> ${esc(u.what)} <span class="muted">(${esc(u.why)})</span></li>`).join('')}</ul>
+    <label class="imp-seen"><input type="checkbox" data-seen> <span>I've read this list and will add anything that's missing.</span></label>` : '';
   const list = (title, items, f) => items.length ? `<details><summary>${title} (${items.length})</summary><ul>${items.map(x => `<li>${f(x)}</li>`).join('')}</ul></details>` : '';
-  impBox(`<h3>Your plan is read: ${res.plan.sessions.length} sessions</h3>
-    <div class="muted">${n.added} added · ${n.removed} removed · ${n.changed} changed · ${n.settings} settings changed · checked by ${res.ai_used ? esc(res.model) + (res.ai_weeks_total != null ? ` (${res.ai_weeks_checked} of ${res.ai_weeks_total} weeks)` : '') : 'code only (no AI)'}</div>
-    ${big.length ? `<ul>${big.map(fl).join('')}</ul>` : aiFull
+  impBox(`<h3>${offer.length || unread.length ? 'Your plan is read, but part of it needs you' : `Your plan is read: ${res.plan.sessions.length} sessions`}</h3>
+    <div class="muted">${n.added} added · ${n.removed} removed · ${n.changed} changed · ${n.settings} settings changed · ${byTable ? 'read from the plan\'s schedule table' : 'checked by '}${byTable ? '' : res.ai_used ? esc(res.model) + (res.ai_weeks_total != null ? ` (${res.ai_weeks_checked} of ${res.ai_weeks_total} weeks)` : '') : 'code only (no AI)'}</div>
+    ${big.length ? `<ul>${big.map(fl).join('')}</ul>` : offer.length || unread.length ? '' : byTable
+      ? '<div style="color:var(--good);margin:8px 0">✓ Every row of the schedule table was read exactly. Nothing to check.</div>' : aiFull
       ? '<div style="color:var(--good);margin:8px 0">✓ No problems found. Both readers agree and every check passed.</div>'
       : `<div class="flag-attn" style="margin:8px 0">⚠ Read by code only: the AI reader ${res.ai_used ? 'only checked some weeks' : "didn't check this plan"}. Read it over before you save.</div>`}
+    ${pick}${miss}
     ${small.length ? `<details><summary>Notes (${small.length})</summary><ul>${small.map(fl).join('')}</ul></details>` : ''}
     ${list('Sessions added', c.added, ses)}${list('Sessions removed', c.removed, ses)}
     ${list('Sessions changed', c.changed, x => `${ses(x.new)} <span class="muted">(was: ${esc(x.old.title)} · ${x.old.km} km)</span>`)}
     ${list('Settings changed', c.settings, x => `${esc(x.what)}: <span class="muted">${esc(x.old)}</span> → ${esc(x.new)}`)}
-    <div class="imp-actions"><button type="button" class="pe-primary" data-imp="load">Load into editor</button>
+    <div class="imp-actions"><button type="button" class="pe-primary" data-imp="load"${unread.length ? ' disabled' : ''}>Load into editor</button>
       <button type="button" class="pe-secondary" data-imp="discard">Discard</button></div>
     <div class="muted" style="margin-top:6px">Loading changes nothing on GitHub until you press Save to GitHub.</div>`);
 }
@@ -1472,14 +1523,31 @@ function wireImport() {
     if (impPending() && !confirm('An import is already waiting for its result. Start a new one instead?')) return;
     file.click();
   });
+  document.getElementById('pe-import').addEventListener('change', ev => {
+    if (ev.target.matches('[data-seen]')) document.querySelector('#pe-import [data-imp="load"]').disabled = !ev.target.checked;
+  });
   file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; if (f) pickPlan(f); });
   document.getElementById('pe-import').addEventListener('click', ev => {
     const b = ev.target.closest('[data-imp]'); if (!b) return;
     if (b.dataset.imp === 'go-local') launchWorker();
     if (b.dataset.imp === 'go-nvidia' || b.dataset.imp === 'go-local') { clearTimeout(impTimer); importPlan(b.dataset.imp.slice(3)); }
     if (b.dataset.imp === 'discard') { clearTimeout(impTimer); impSetPending(null); impResult = null; impFile = null; impBox(''); peStatus(''); }
+    const picks = [...document.querySelectorAll('#pe-import [data-pick]')];
+    if (b.dataset.imp === 'copy-ask') {
+      const done = () => { b.textContent = 'Copied'; }, no = () => { b.textContent = 'Select the text above and copy it'; };
+      if (navigator.clipboard) navigator.clipboard.writeText(IMP_ASK).then(done, no); else no();
+    }
+    if (b.dataset.imp === 'pick-all') { const on = picks.some(x => !x.checked); picks.forEach(x => { x.checked = on; }); b.textContent = on ? 'Untick all' : `Tick all ${picks.length}`; }
     if (b.dataset.imp === 'load' && impResult) {
+      const offer = impResult.ai_sessions || [], taken = picks.filter(x => x.checked).map(x => offer[+x.dataset.pick]);
+      const left = offer.length - taken.length;
+      if (left && !confirm(`${left} of the ${offer.length} runs the AI read ${left === 1 ? "isn't" : "aren't"} ticked and won't be in your plan. Load it anyway?`)) return;
       draft = normalizePlan(impResult.plan);
+      for (const o of taken) {               // only the run itself goes in, never the review details
+        const s = {}; for (const k of ['d', 'type', 'title', 'km', 'min', 'pace', 'optional', 'key']) if (o[k] != null) s[k] = o[k];
+        draft.sessions.push(s);
+        if (o.race && !draft.races.some(r => r.date === o.race.date)) draft.races.push(o.race);
+      }
       draft.sessions.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
       draft.notes = draft.notes || []; draft.gym = draft.gym || [];
       impSetPending(null); impResult = null; impBox('');
