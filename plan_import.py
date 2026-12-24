@@ -420,6 +420,26 @@ def norm(text):
     return clean(text).lower().replace("×", "x").replace("−", "-")
 
 
+def is_break_row(hdr, row, week_col):
+    """True when every cell of a week row says there's no training (exams, holidays) and any total is 0 or blank."""
+    said = False
+    for i, h in enumerate(hdr):
+        if i == week_col:
+            continue
+        t = norm(row[i]) if i < len(row) else ""
+        if re.match(r"^(?:total|~?\s*km\b)", h, re.I):
+            if t and not re.fullmatch(r"~?\s*0(?:\.0+)?(?:\s*km)?|[—–-]+", t):
+                return False
+            continue
+        if not t or re.fullmatch(r"[—–-]+|rest\.?|off\.?", t):
+            continue
+        if not re.match(r"no (?:training|running|runs)\b", t) or re.search(MEASURE_RE, t) or \
+                re.search(r"\b(?:easy|jog|tempo|intervals?|strides|long|race|then|until|except|optional|only)\b", t):
+            return False
+        said = True
+    return said
+
+
 def is_block_plan(md):
     tbs = tables(md)
     return bool(re.search(r"^#{1,4}\s*Block\s+\d+\b", md, re.M)) or any(date_table_cols(t) for t in tbs) or \
@@ -775,6 +795,9 @@ def read_block_plan(md):
                  "cells": [(h, clean(c)) for h, c in zip(hdr, row) if not re.match(r"^(week|total|~?\s*km\b)", h, re.I)],
                  "sessions": [], "total": None, "days": sorted(((dn, dd) for dn, dd in in_week.items()), key=lambda x: x[1]),
                  "partial": (w_to - w_from).days < 6}
+            if (w_to - w_from).days > 6 and is_break_row(hdr, row, week_col):
+                issues.append(("warn", f"{name}: a break of {(w_to - w_from).days + 1} days with no training, so nothing was added for it."))
+                continue
             if (w_to - w_from).days > 6:
                 issues.append(("error", f"{name}: the week label covers more than 7 days. That row was skipped."))
                 continue
@@ -1168,8 +1191,43 @@ def compare(plan_read, ai_weeks):
     return flags
 
 
+FUEL_RE = r"\b(?:carbs?|carbohydrates?|fuel|fuell?ing|fluids?|hydration|nutrition)\b"
+TRAINING_COL_RE = r"mid-?week|session|workout|\bruns?\b|\bkm\b|distance|strength|gym"
+
+
+def is_fuelling_notes(tb, md, plan_read):
+    """True for a dated table of eating/drinking notes about long runs that were already read from the schedule.
+    Strict on purpose: with any other training column, or a dated row whose long runs weren't read, it's False."""
+    cols = tb["header"][1:]
+    if not any(re.search(FUEL_RE, h, re.I) for h in cols):
+        return False
+    for h in cols:
+        if re.search(FUEL_RE, h, re.I) or re.search(r"\blong\b", h, re.I):
+            continue
+        if column_day(h) or column_hint(h) or re.search(TRAINING_COL_RE, h, re.I):
+            return False
+    longs = [date.fromisoformat(s["d"]) for s in plan_read["sessions"] if s["type"] in ("long", "race")]
+    m = re.search(r"\b([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\b", md[:600])
+    years = YearTracker(date(int(m.group(3)), MONTHS[m.group(1).lower()], int(m.group(2))) if m else min(longs, default=date.today()))
+    for row in tb["rows"]:
+        when = clean(row[0]) if row else ""
+        if not re.search(DATE_FIRST_RE, when):
+            continue
+        rng = parse_range_dates(when, years)
+        if rng is None:
+            md_ = None if re.search(r"\d\s*[–-]\s*\d", when) else parse_day_month(when, None)
+            if md_ is None:
+                return False
+            rng = (years.date(*md_),) * 2
+        need = max(1, ((rng[1] - rng[0]).days + 1) // 7)       # one long run (or race) for each full week
+        if sum(1 for d in longs if rng[0] <= d <= rng[1]) < need:
+            return False
+    return True
+
+
 def coverage_checks(md, plan_read):
-    """Errors when the code reader plainly missed part of the plan. Any of these stops the import."""
+    """Errors when the code reader plainly missed part of the plan; any error stops the import.
+    Also returns a "warn" note for each table deliberately left out as fuelling notes."""
     errs = []
     ds = sorted(date.fromisoformat(s["d"]) for s in plan_read["sessions"])
     if ds:
@@ -1185,6 +1243,10 @@ def coverage_checks(md, plan_read):
         dated = sum(1 for c in firsts if re.search(DATE_FIRST_RE, c))
         if (h0 in ("date", "week") and dated) or (firsts and dated >= max(2, len(firsts) // 2)):
             where = heading_at(sections(md), tb["pos"]) or "the top of the plan"
+            if is_fuelling_notes(tb, md, plan_read):
+                errs.append(("warn", f"The fuelling table under '{where}' was treated as notes, not training days. "
+                                     "Its long runs are already in the schedule."))
+                continue
             errs.append(("error", f"The table under '{where}' (columns: {' | '.join(tb['header'])}) looks like part of the schedule, "
                                   "but it's in a layout this importer can't read, so those days would be lost."))
     return errs
@@ -1531,6 +1593,8 @@ def main():
 
     flags = list(read["issues"])
     cover = coverage_checks(md, read)
+    flags += [f for f in cover if f[0] != "error"]
+    cover = [f for f in cover if f[0] == "error"]
     if cover:
         msg = ("This plan can't be imported yet, so nothing was changed. " + " ".join(t for _, t in cover) +
                " Edit the plan on the dashboard instead (Edit plan), or ask for the importer to be taught this layout.")

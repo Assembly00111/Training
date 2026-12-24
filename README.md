@@ -101,6 +101,11 @@ holds dates, weekdays or week labels) but isn't in one of the layouts above, the
 importer stops, names the table, and changes nothing. Nothing is ever guessed. Change
 such a plan with **✎ Edit plan**, or ask for the importer to be taught the layout.
 
+Two exceptions, each listed in the result so you can see it: a fuelling table (`When |
+Long runs | Carbs per hour`) is treated as notes, but only if the long runs on its dates
+were already read from the schedule; and a week row longer than 7 days is read as a break
+if every cell says there's no training.
+
 If the AI reader fails (a model is down, or a week gets no answer), the result says
 **Read by code only** and lists the weeks nobody double-checked. It only says both
 readers agree when the AI really read every week. If the chosen NVIDIA model is down,
